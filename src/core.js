@@ -33,7 +33,7 @@ var Core = (function () {
       id: str(d.id, 40) || uid(), name: name, kind: str(d.kind, 40) || 'อื่น ๆ', payment: payment,
       dueDay: due >= 1 && due <= 31 ? due : 0, balance: money2(d.balance),
       rate: Math.min(100, Math.round(Math.abs(num(d.rate)) * 100) / 100),
-      monthsLeft: Math.max(0, Math.round(num(d.monthsLeft))), note: str(d.note, 120),
+      monthsLeft: Math.max(0, Math.round(num(d.monthsLeft))), term: Math.max(0, Math.round(num(d.term))), note: str(d.note, 120),
       paid: existing ? (existing.paid || {}) : {}, createdAt: existing ? existing.createdAt : Date.now()
     };
   }

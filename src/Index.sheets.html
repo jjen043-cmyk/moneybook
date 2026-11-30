@@ -158,13 +158,13 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
   <!-- ===== หนี้สิน ===== -->
   <section class="view" id="v-debt">
     <div class="card sum">
-      <div><span>ค่างวดรวมต่อเดือน</span><b class="out" id="dPay">0.00</b></div>
+      <div><span>ค่างวดรวมเดือนนี้</span><b class="out" id="dPay">0.00</b></div>
       <div><span>จ่ายแล้ว</span><b id="dPaid">0/0</b></div>
-      <div><span>หนี้คงเหลือรวม</span><b id="dBal">0.00</b></div>
+      <div><span>ยังต้องจ่าย</span><b id="dBal">0.00</b></div>
     </div>
     <div class="card">
       <div class="listhead"><h2>หนี้ที่ต้องจ่ายแต่ละเดือน</h2><small id="dMonth"></small></div>
-      <p class="hint">กด “จ่ายแล้ว” เมื่อจ่ายงวดของเดือนที่เลือก ระบบจะบันทึกเป็นรายจ่ายหมวด “ชำระหนี้” และลดยอดหนี้คงเหลือให้อัตโนมัติ</p>
+      <p class="hint">กด “จ่ายแล้ว” เมื่อจ่ายงวดของเดือนที่เลือก ระบบจะบันทึกเป็นรายจ่ายหมวด “ชำระหนี้” และนับงวดให้อัตโนมัติ</p>
       <div id="debtList"></div>
     </div>
     <div class="card" id="debtFormCard">
@@ -176,13 +176,11 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
         <div><label for="dKind">ประเภท</label><select id="dKind"></select></div>
         <div><label for="dDue">ครบกำหนดทุกวันที่</label><input id="dDue" type="number" inputmode="numeric" min="1" max="31" placeholder="เช่น 5"></div>
       </div>
+      <label for="dPayment">ค่างวดต่อเดือน (บาท)</label>
+      <input id="dPayment" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
       <div class="two">
-        <div><label for="dPayment">ค่างวดต่อเดือน (บาท)</label><input id="dPayment" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
-        <div><label for="dBalance">ยอดหนี้คงเหลือ (บาท)</label><input id="dBalance" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
-      </div>
-      <div class="two">
-        <div><label for="dRate">ดอกเบี้ย (% ต่อปี)</label><input id="dRate" type="number" inputmode="decimal" step="0.01" min="0" placeholder="เว้นว่างได้"></div>
-        <div><label for="dMonths">เหลืออีกกี่งวด</label><input id="dMonths" type="number" inputmode="numeric" min="0" placeholder="เว้นว่างได้"></div>
+        <div><label for="dPaidN">จ่ายไปแล้วกี่งวด</label><input id="dPaidN" type="number" inputmode="numeric" min="0" placeholder="เช่น 2"></div>
+        <div><label for="dTerm">ทั้งหมดกี่งวด</label><input id="dTerm" type="number" inputmode="numeric" min="0" placeholder="เช่น 12"></div>
       </div>
       <label for="dNote">หมายเหตุ</label>
       <input id="dNote" type="text" maxlength="120" placeholder="เช่น ธนาคาร, เลขสัญญา 4 ตัวท้าย">
@@ -247,7 +245,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
       <div class="legend" id="legend"></div>
     </div>
     <div class="card">
-      <h2>ภาพรวมทรัพย์สินและหนี้</h2>
+      <h2>เงินเก็บและเงินสำรอง</h2>
       <div class="kpis" id="kpis2"></div>
     </div>
     <div class="card">
@@ -257,7 +255,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
     </div>
     <div class="card">
       <h2>คาดการณ์วันปลดหนี้</h2>
-      <p class="hint">ถ้าจ่ายตามค่างวดเดิมทุกเดือน (คำนวณจากยอดคงเหลือ ดอกเบี้ย และจำนวนงวดที่กรอกไว้)</p>
+      <p class="hint">ถ้าจ่ายตามงวดทุกเดือน (คำนวณจากจำนวนงวดที่เหลือ)</p>
       <div id="payoff"></div>
     </div>
   </section>
@@ -432,22 +430,29 @@ var API = (function () {
   }
 
   /* ---------- หนี้สิน ---------- */
+  const termOf = d => Math.max(0, Math.round(+d.term || 0));
+  const doneOf = d => termOf(d) > 0 && +d.monthsLeft <= 0;
+  const instLabel = (d, isPaid) => {
+    const t = termOf(d); if (!t) return '';
+    const paidN = Math.max(0, t - Math.max(0, +d.monthsLeft || 0));
+    return 'งวด ' + (isPaid ? paidN : Math.min(paidN + 1, t)) + '/' + t;
+  };
   function renderDebt() {
     const mon = curMonth();
     $('dMonth').textContent = thaiMonth(mon);
     const debts = S.debts.slice().sort((a, b) => (a.dueDay || 99) - (b.dueDay || 99));
-    let pay = 0, paidN = 0, bal = 0;
-    debts.forEach(d => { bal += +d.balance; if (+d.balance > 0 || (d.paid || {})[mon]) { pay += +d.payment; if ((d.paid || {})[mon]) paidN++; } });
-    const active = debts.filter(d => +d.balance > 0 || (d.paid || {})[mon]).length;
-    $('dPay').textContent = money(pay); $('dPaid').textContent = paidN + '/' + active; $('dBal').textContent = money(bal);
+    const active = debts.filter(d => !doneOf(d) || (d.paid || {})[mon]);
+    let pay = 0, paidAmt = 0, paidN = 0;
+    active.forEach(d => { pay += +d.payment; if ((d.paid || {})[mon]) { paidN++; paidAmt += +d.payment; } });
+    $('dPay').textContent = money(pay); $('dPaid').textContent = paidN + '/' + active.length; $('dBal').textContent = money(pay - paidAmt);
     if (!debts.length) { $('debtList').innerHTML = '<div class="empty">ยังไม่มีข้อมูลหนี้ เพิ่มได้ที่ฟอร์มด้านล่าง</div>'; return; }
     $('debtList').innerHTML = debts.map(d => {
       const isPaid = !!(d.paid || {})[mon];
-      const done = +d.balance <= 0 && !isPaid;
-      const sub = [d.kind, d.dueDay ? 'ครบกำหนดวันที่ ' + d.dueDay : '', d.rate ? 'ดอกเบี้ย ' + d.rate + '%' : '', d.monthsLeft ? 'เหลือ ' + d.monthsLeft + ' งวด' : ''].filter(Boolean).join(' · ');
+      const done = doneOf(d) && !isPaid;
+      const sub = [instLabel(d, isPaid), d.dueDay ? 'ครบกำหนดวันที่ ' + d.dueDay : '', d.kind].filter(Boolean).join(' · ');
       return '<div class="item"><div class="t"><div class="c">' + esc(d.name) + '</div><div class="n">' + esc(sub) + '</div></div>' +
-        '<div class="a out">' + money(d.payment) + '<small>คงเหลือ ' + money(d.balance) + '</small></div>' +
-        (done ? '<span class="paid yes">ปลดหนี้แล้ว</span>' :
+        '<div class="a out">' + money(d.payment) + '<small>ต่อเดือน</small></div>' +
+        (done ? '<span class="paid yes">ผ่อนครบแล้ว</span>' :
           '<button class="paid' + (isPaid ? ' yes' : '') + '" type="button" data-pay="' + esc(d.id) + '">' + (isPaid ? '✓ จ่ายแล้ว' : 'จ่ายแล้ว?') + '</button>') +
         '<button class="edit" type="button" data-edit="' + esc(d.id) + '" aria-label="แก้ไข">✎</button></div>';
     }).join('');
@@ -458,18 +463,20 @@ var API = (function () {
     $('dKind').innerHTML = opts(DEBT_KINDS, d ? d.kind : DEBT_KINDS[0]);
     $('dDue').value = d && d.dueDay ? d.dueDay : '';
     $('dPayment').value = d ? d.payment : '';
-    $('dBalance').value = d ? d.balance : '';
-    $('dRate').value = d && d.rate ? d.rate : '';
-    $('dMonths').value = d && d.monthsLeft ? d.monthsLeft : '';
+    const t = d ? termOf(d) : 0;
+    $('dTerm').value = t || '';
+    $('dPaidN').value = t ? Math.max(0, t - Math.max(0, +d.monthsLeft || 0)) : '';
     $('dNote').value = d ? d.note : '';
     $('debtFormTitle').textContent = d ? 'แก้ไขหนี้: ' + d.name : 'เพิ่มหนี้';
     $('dSave').textContent = d ? 'บันทึกการแก้ไข' : 'เพิ่มหนี้';
     $('dCancel').hidden = $('dDelete').hidden = !d;
   }
   async function saveDebt() {
-    const d = { id: $('dId').value, name: $('dName').value, kind: $('dKind').value, dueDay: $('dDue').value, payment: $('dPayment').value, balance: $('dBalance').value, rate: $('dRate').value, monthsLeft: $('dMonths').value, note: $('dNote').value };
-    const editing = !!d.id;
-    if (await act(() => API.saveDebt(d), 'dMsg', editing ? 'แก้ไขแล้ว' : 'เพิ่มหนี้แล้ว')) debtForm(null);
+    const id = $('dId').value, old = S.debts.find(x => String(x.id) === id);
+    const term = Math.round(+$('dTerm').value || 0), paidN = Math.round(+$('dPaidN').value || 0);
+    if (term < 0 || paidN < 0 || (term && paidN > term)) { say('dMsg', 'จำนวนงวดไม่ถูกต้อง: งวดที่จ่ายแล้วต้องไม่เกินจำนวนงวดทั้งหมด', true); return; }
+    const d = { id, name: $('dName').value, kind: $('dKind').value, dueDay: $('dDue').value, payment: $('dPayment').value, term, monthsLeft: term ? term - paidN : 0, balance: old ? old.balance : 0, rate: old ? old.rate : 0, note: $('dNote').value };
+    if (await act(() => API.saveDebt(d), 'dMsg', id ? 'แก้ไขแล้ว' : 'เพิ่มหนี้แล้ว')) debtForm(null);
   }
   function deleteDebt() {
     const d = S.debts.find(x => String(x.id) === $('dId').value);
@@ -535,7 +542,7 @@ var API = (function () {
     });
     const avgInc = inc / use.length, avgExp = exp / use.length;
     const income = +S.settings.monthlyIncome > 0 ? +S.settings.monthlyIncome : avgInc;
-    const debtPay = S.debts.filter(d => +d.balance > 0).reduce((s, d) => s + +d.payment, 0);
+    const debtPay = S.debts.filter(d => !doneOf(d)).reduce((s, d) => s + +d.payment, 0);
     const debtBal = S.debts.reduce((s, d) => s + +d.balance, 0);
     const saved = S.savings.reduce((s, x) => s + +x.balance, 0);
     const liquid = S.savings.filter(x => LIQUID.includes(x.kind)).reduce((s, x) => s + +x.balance, 0);
@@ -547,13 +554,8 @@ var API = (function () {
     };
   }
   function payoff(d) {
-    const B = +d.balance, P = +d.payment, r = (+d.rate || 0) / 1200;
-    if (B <= 0) return { months: 0 };
-    if (+d.monthsLeft > 0) return { months: +d.monthsLeft, given: true };
-    if (P <= 0) return { never: true };
-    if (r === 0) return { months: Math.ceil(B / P) };
-    if (P <= B * r) return { never: true };
-    return { months: Math.ceil(-Math.log(1 - r * B / P) / Math.log(1 + r)) };
+    if (termOf(d) > 0 || +d.monthsLeft > 0) return { months: Math.max(0, +d.monthsLeft || 0) };
+    return { never: true };
   }
   function renderPlan() {
     const p = plan();
@@ -565,7 +567,7 @@ var API = (function () {
     $('kpis').innerHTML =
       kpi('รายได้', money0(p.income), 'in', p.fromSetting ? 'ตามที่กรอก' : 'ค่าเฉลี่ย') +
       kpi('รายจ่ายทั่วไป', money0(p.avgExp), 'out', 'ค่าเฉลี่ย ไม่รวมชำระหนี้และโอนเข้าบัญชีตัวเอง') +
-      kpi('ค่างวดหนี้', money0(p.debtPay), 'out', S.debts.filter(d => +d.balance > 0).length + ' รายการ') +
+      kpi('ค่างวดหนี้', money0(p.debtPay), 'out', S.debts.filter(d => !doneOf(d)).length + ' รายการ') +
       kpi('เหลือเก็บได้', money0(p.left), p.left < 0 ? 'out' : 'in', p.income > 0 ? (p.left / p.income * 100).toFixed(0) + '% ของรายได้' : '');
     const base = Math.max(p.income, p.avgExp + p.debtPay, 1);
     const w = v => Math.max(0, v) / base * 100;
@@ -573,8 +575,6 @@ var API = (function () {
     $('legend').innerHTML = '<span><b style="background:#f59e0b"></b>รายจ่ายทั่วไป</span><span><b style="background:var(--out)"></b>ค่างวดหนี้</span><span><b style="background:var(--in)"></b>เหลือเก็บ</span>';
     $('kpis2').innerHTML =
       kpi('เงินเก็บรวม', money0(p.saved), 'in') +
-      kpi('หนี้คงเหลือรวม', money0(p.debtBal), 'out') +
-      kpi('ความมั่งคั่งสุทธิ', money0(p.net), p.net < 0 ? 'out' : 'in', 'เงินเก็บ − หนี้') +
       kpi('เงินสำรองพอใช้', p.spend > 0 ? p.emergency.toFixed(1) + ' เดือน' : '–', p.emergency >= 3 ? 'in' : 'warn', 'เฉพาะเงินฝากและเงินสด');
     const checks = [];
     if (p.income <= 0) checks.push(['bad', 'ยังไม่มีข้อมูลรายได้ กรอกรายได้ต่อเดือนด้านบน หรือบันทึกรายรับในหน้า “บันทึก”']);
@@ -588,22 +588,23 @@ var API = (function () {
     const hi = S.debts.filter(d => +d.balance > 0 && +d.rate >= 15);
     if (hi.length) checks.push(['bad', 'หนี้ดอกเบี้ยสูง (15% ขึ้นไป): ' + hi.map(d => d.name + ' ' + d.rate + '%').join(', ') + ' ถ้ามีเงินเหลือ การโปะหนี้กลุ่มนี้ก่อนจะช่วยลดดอกเบี้ยได้มากที่สุด']);
     $('checks').innerHTML = checks.map(c => '<li class="' + c[0] + '">' + esc(c[1]) + '</li>').join('');
-    const active = S.debts.filter(d => +d.balance > 0);
-    if (!active.length) { $('payoff').innerHTML = '<div class="empty">' + (S.debts.length ? 'ปลดหนี้ครบทุกรายการแล้ว' : 'ยังไม่มีข้อมูลหนี้') + '</div>'; return; }
-    const start = (d) => (d.paid || {})[today().slice(0, 7)] ? 1 : 0;
+    const active = S.debts.filter(d => !doneOf(d));
+    if (!active.length) { $('payoff').innerHTML = '<div class="empty">' + (S.debts.length ? 'ผ่อนครบทุกรายการแล้ว' : 'ยังไม่มีข้อมูลหนี้') + '</div>'; return; }
+    const day = Number(today().slice(8, 10));
+    const start = d => ((d.paid || {})[today().slice(0, 7)] || (d.dueDay && d.dueDay < day)) ? 1 : 0;
     let last = null, unknown = false;
     const rows = active.map(d => {
       const r = payoff(d);
-      let when = 'ค่างวดไม่พอจ่ายดอกเบี้ย';
-      if (!r.never) {
+      let when = 'ไม่ได้ระบุจำนวนงวด';
+      if (!r.never && r.months > 0) {
         const end = addMonths(today().slice(0, 7), r.months - 1 + start(d));
-        when = thaiMonth(end) + ' (' + r.months + ' งวด)';
+        when = thaiMonth(end) + ' (อีก ' + r.months + ' งวด)';
         if (!last || end > last) last = end;
       } else unknown = true;
-      return '<tr><td>' + esc(d.name) + '</td><td class="r">' + money0(d.balance) + '</td><td class="r">' + esc(when) + '</td></tr>';
+      return '<tr><td>' + esc(d.name) + '</td><td class="r">' + money(d.payment) + '</td><td class="r">' + esc(when) + '</td></tr>';
     }).join('');
-    $('payoff').innerHTML = '<table><thead><tr><th>หนี้</th><th class="r">คงเหลือ</th><th class="r">คาดว่าหมดเมื่อ</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      (last ? '<p class="hint" style="margin-top:10px">ถ้าจ่ายตามงวดทุกเดือน คาดว่าจะปลดหนี้ครบประมาณ <b>' + thaiMonth(last) + '</b>' + (unknown ? ' (ไม่รวมรายการที่คำนวณไม่ได้)' : '') + '</p>' : '');
+    $('payoff').innerHTML = '<table><thead><tr><th>หนี้</th><th class="r">ค่างวด/เดือน</th><th class="r">ผ่อนงวดสุดท้าย</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (last ? '<p class="hint" style="margin-top:10px">ถ้าจ่ายตามงวดทุกเดือน คาดว่าจะผ่อนครบทุกรายการประมาณ <b>' + thaiMonth(last) + '</b>' + (unknown ? ' (ไม่รวมรายการที่ไม่ได้ระบุจำนวนงวด)' : '') + '</p>' : '');
   }
   async function saveIncome() {
     const v = $('pIncome').value.trim();
