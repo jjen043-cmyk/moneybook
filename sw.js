@@ -1,5 +1,5 @@
 /* ให้แอปเปิดได้แม้ไม่มีอินเทอร์เน็ต: ดึงไฟล์ใหม่ก่อน ถ้าออฟไลน์ใช้ไฟล์ที่เก็บไว้ */
-const CACHE = 'moneybook-v2';
+const CACHE = 'moneybook-v3';
 const FILES = ['./', './index.html', './parser.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

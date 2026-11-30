@@ -301,7 +301,7 @@ var API = (function () {
 <script>
 {
   const CATS = {
-    expense: ['อาหารและเครื่องดื่ม', 'เดินทาง', 'ช้อปปิ้ง', 'ค่าน้ำค่าไฟ', 'โทรศัพท์/อินเทอร์เน็ต', 'ที่พัก/ค่าเช่า', 'สุขภาพ', 'บันเทิง', 'ชำระหนี้', 'อื่น ๆ'],
+    expense: ['อาหารและเครื่องดื่ม', 'เดินทาง', 'ช้อปปิ้ง', 'ค่าน้ำค่าไฟ', 'โทรศัพท์/อินเทอร์เน็ต', 'ที่พัก/ค่าเช่า', 'สุขภาพ', 'บันเทิง', 'ชำระหนี้', 'โอนเงิน', 'โอนเข้าบัญชีตัวเอง', 'อื่น ๆ'],
     income: ['เงินเดือน', 'โบนัส', 'รายได้เสริม', 'อื่น ๆ']
   };
   const DEBT_KINDS = ['บัตรเครดิต', 'สินเชื่อบุคคล', 'ผ่อนรถ', 'ผ่อนบ้าน/คอนโด', 'ผ่อนสินค้า', 'กู้ยืมคนรู้จัก', 'อื่น ๆ'];
@@ -388,14 +388,27 @@ var API = (function () {
     return new Promise((res, rej) => {
       const url = URL.createObjectURL(file), img = new Image();
       img.onload = () => {
-        const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+        /* เตรียมรูปให้อ่านง่าย: ขยายให้กว้างอย่างน้อย 1500px, ใช้สีช่องที่เข้มที่สุด (ตัดพื้นหลังสีชมพู/ม่วง/รูปภาพ), ปรับความเข้มอัตโนมัติ */
+        const k = Math.min(Math.max(1, 1500 / img.width), 3000 / Math.max(img.width, img.height));
         const cv = document.createElement('canvas');
         cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-        const g = cv.getContext('2d');
+        const g = cv.getContext('2d', { willReadFrequently: true });
         g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-        g.filter = 'grayscale(1) contrast(1.2)';
+        g.imageSmoothingQuality = 'high';
         g.drawImage(img, 0, 0, cv.width, cv.height);
-        URL.revokeObjectURL(url); res(cv);
+        URL.revokeObjectURL(url);
+        try {
+          const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data, n = p.length / 4;
+          const hist = new Uint32Array(256), v = new Uint8Array(n);
+          for (let i = 0, j = 0; j < n; i += 4, j++) { const m = Math.min(p[i], p[i + 1], p[i + 2]); v[j] = m; hist[m]++; }
+          const cut = n * 0.01; let lo = 0, hi = 255, acc = 0;
+          while (lo < 254 && (acc += hist[lo]) < cut) lo++;
+          acc = 0; while (hi > lo + 1 && (acc += hist[hi]) < cut) hi--;
+          const sc = 255 / (hi - lo);
+          for (let i = 0, j = 0; j < n; i += 4, j++) { const x = Math.max(0, Math.min(255, Math.round((v[j] - lo) * sc))); p[i] = p[i + 1] = p[i + 2] = x; p[i + 3] = 255; }
+          g.putImageData(d, 0, 0);
+        } catch (e) { /* ถ้าประมวลผลรูปไม่ได้ ใช้รูปเดิม */ }
+        res(cv);
       };
       img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('เปิดไฟล์รูปนี้ไม่ได้')); };
       img.src = url;
@@ -518,7 +531,7 @@ var API = (function () {
     let inc = 0, exp = 0;
     S.entries.forEach(e => {
       if (!use.includes(String(e.date).slice(0, 7))) return;
-      if (e.type === 'income') inc += +e.amount; else if (e.category !== 'ชำระหนี้') exp += +e.amount;
+      if (e.type === 'income') inc += +e.amount; else if (e.category !== 'ชำระหนี้' && e.category !== 'โอนเข้าบัญชีตัวเอง') exp += +e.amount;
     });
     const avgInc = inc / use.length, avgExp = exp / use.length;
     const income = +S.settings.monthlyIncome > 0 ? +S.settings.monthlyIncome : avgInc;
@@ -551,7 +564,7 @@ var API = (function () {
     const kpi = (label, val, cls, small) => '<div class="kpi"><span>' + label + '</span><b class="' + (cls || '') + '">' + val + '</b>' + (small ? '<small>' + small + '</small>' : '') + '</div>';
     $('kpis').innerHTML =
       kpi('รายได้', money0(p.income), 'in', p.fromSetting ? 'ตามที่กรอก' : 'ค่าเฉลี่ย') +
-      kpi('รายจ่ายทั่วไป', money0(p.avgExp), 'out', 'ค่าเฉลี่ย ไม่รวมชำระหนี้') +
+      kpi('รายจ่ายทั่วไป', money0(p.avgExp), 'out', 'ค่าเฉลี่ย ไม่รวมชำระหนี้และโอนเข้าบัญชีตัวเอง') +
       kpi('ค่างวดหนี้', money0(p.debtPay), 'out', S.debts.filter(d => +d.balance > 0).length + ' รายการ') +
       kpi('เหลือเก็บได้', money0(p.left), p.left < 0 ? 'out' : 'in', p.income > 0 ? (p.left / p.income * 100).toFixed(0) + '% ของรายได้' : '');
     const base = Math.max(p.income, p.avgExp + p.debtPay, 1);
@@ -644,7 +657,7 @@ var API = (function () {
   API.load().then(s => { S = s; renderAll(); if (API.onLoaded) API.onLoaded(S); })
     .catch(e => { $('list').innerHTML = '<div class="empty err">โหลดข้อมูลไม่สำเร็จ: ' + esc(errText(e)) + '</div>'; })
     .finally(() => busy(false));
-  window.MB = { get state() { return S; }, renderAll, setMsg: say, reload: s => { S = s; renderAll(); } };
+  window.MB = { get state() { return S; }, renderAll, setMsg: say, reload: s => { S = s; renderAll(); }, prep: fileToCanvas };
 }
 </script>
 </body>
