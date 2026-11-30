@@ -42,12 +42,13 @@ var API = (function () {
     footer: 'ไม่ต้องสมัครสมาชิก · ข้อมูลและรูปของคุณไม่ถูกส่งออกจากเครื่อง',
     load: function () { return run(function () {}); },
     addEntry: function (e) { return run(function () { S.entries.push(Core.cleanEntry(e)); }); },
-    deleteEntry: function (id) { return run(function () { S.entries = without(S.entries, id); }); },
+    deleteEntry: function (id) { return run(function () { Core.deleteEntry(S, id); }); },
     saveDebt: function (d) { return run(function () { Core.upsert(S.debts, Core.cleanDebt(d, d.id ? Core.find(S.debts, d.id) : null)); }); },
     deleteDebt: function (id) { return run(function () { S.debts = without(S.debts, id); }); },
     toggleDebtPaid: function (id, month, today) { return run(function () { Core.togglePaid(S, id, month, today); }); },
     saveSaving: function (x) { return run(function () { Core.upsert(S.savings, Core.cleanSaving(x)); }); },
     deleteSaving: function (id) { return run(function () { S.savings = without(S.savings, id); }); },
+    withdrawSaving: function (id, amount, date, note) { return run(function () { Core.withdrawSaving(S, id, amount, date, note); }); },
     saveSettings: function (s) { return run(function () { S.settings.monthlyIncome = Math.max(0, Core.num(s.monthlyIncome)); }); },
     readSlip: function (canvas, today, progress) {
       progress('กำลังโหลดตัวอ่านรูป (ครั้งแรกอาจใช้เวลาสักครู่)…');

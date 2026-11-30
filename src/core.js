@@ -18,7 +18,7 @@ var Core = (function () {
     if (!isDate(e.date)) throw new Error('วันที่ไม่ถูกต้อง');
     return {
       id: str(e.id, 40) || uid(), type: e.type === 'income' ? 'income' : 'expense', amount: amount,
-      category: str(e.category, 60) || 'อื่น ๆ', date: String(e.date), note: str(e.note, 120),
+      category: str(e.category, 60) || 'อื่น ๆ', date: String(e.date), note: str(e.note, 120), ref: str(e.ref, 40),
       createdAt: num(e.createdAt) || Date.now()
     };
   }
@@ -54,6 +54,29 @@ var Core = (function () {
     };
   }
 
+  /* เบิกเงินเก็บมาใช้ = หักยอดเงินเก็บ + บันทึกเป็นรายรับหมวด "เบิกเงินเก็บ" (ref = id ของเงินเก็บ) */
+  function withdrawSaving(S, id, amount, date, note) {
+    var x = find(S.savings, id);
+    if (!x) throw new Error('ไม่พบเงินเก็บรายการนี้');
+    var amt = money2(amount);
+    if (!(amt > 0)) throw new Error('จำนวนเงินต้องมากกว่า 0');
+    if (amt > money2(x.balance) + 0.001) throw new Error('ยอดที่เบิกมากกว่าเงินเก็บที่มีอยู่ (' + money2(x.balance) + ' บาท)');
+    var n = str(note, 80);
+    var e = cleanEntry({ type: 'income', amount: amt, category: 'เบิกเงินเก็บ', date: date, note: 'เบิกจาก ' + x.name + (n ? ' · ' + n : ''), ref: x.id });
+    x.balance = Math.round((num(x.balance) - amt) * 100) / 100; x.updatedAt = Date.now();
+    S.entries.push(e);
+  }
+  /* ลบรายการ ถ้าเป็นรายการเบิกเงินเก็บ ให้คืนยอดเข้าเงินเก็บเดิม */
+  function deleteEntry(S, id) {
+    var e = find(S.entries, id);
+    if (!e) return;
+    if (e.category === 'เบิกเงินเก็บ' && e.ref) {
+      var x = find(S.savings, e.ref);
+      if (x) { x.balance = Math.round((num(x.balance) + num(e.amount)) * 100) / 100; x.updatedAt = Date.now(); }
+    }
+    S.entries = S.entries.filter(function (y) { return String(y.id) !== String(id); });
+  }
+
   /* กด "จ่ายแล้ว" = บันทึกรายจ่ายหมวดชำระหนี้ + ลดยอดหนี้คงเหลือ (หักดอกเบี้ยรายเดือนก่อน)
      กดอีกครั้ง = ยกเลิก คืนค่าทุกอย่างกลับเหมือนเดิม */
   function togglePaid(S, id, month, today) {
@@ -85,6 +108,6 @@ var Core = (function () {
 
   return {
     uid: uid, num: num, find: find, upsert: upsert, cleanEntry: cleanEntry, cleanDebt: cleanDebt,
-    cleanSaving: cleanSaving, togglePaid: togglePaid
+    cleanSaving: cleanSaving, togglePaid: togglePaid, withdrawSaving: withdrawSaving, deleteEntry: deleteEntry
   };
 })();

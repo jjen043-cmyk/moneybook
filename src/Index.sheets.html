@@ -149,6 +149,10 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
       <div class="msg" id="msg" role="status"></div>
     </div>
     <div class="card">
+      <div class="listhead"><h2>สรุปรายวัน</h2><small>ไม่รวมชำระหนี้</small></div>
+      <div id="daily"></div>
+    </div>
+    <div class="card">
       <div class="listhead"><h2>รายการ</h2><small id="count"></small></div>
       <div id="list"></div>
     </div>
@@ -210,6 +214,20 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
       <div class="listhead"><h2>เงินเก็บแต่ละแหล่ง</h2><small id="svCount"></small></div>
       <p class="hint">อัปเดตยอดเงินได้ตลอด กดที่ ✎ เพื่อแก้ยอด</p>
       <div id="saveList"></div>
+    </div>
+    <div class="card">
+      <h2>เบิกเงินเก็บมาใช้</h2>
+      <p class="hint">ยอดที่เบิกจะหักออกจากเงินเก็บ และบันทึกเป็นรายรับหมวด “เบิกเงินเก็บ” ในวันที่เลือก ถ้าลบรายการรายรับนั้นในหน้า “บันทึก” ยอดจะคืนเข้าเงินเก็บให้</p>
+      <div class="two">
+        <div><label for="wdFrom">เบิกจาก</label><select id="wdFrom"></select></div>
+        <div><label for="wdAmount">จำนวนเงิน (บาท)</label><input id="wdAmount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+      </div>
+      <div class="two">
+        <div><label for="wdDate">วันที่</label><input id="wdDate" type="date"></div>
+        <div><label for="wdNote">ใช้ทำอะไร</label><input id="wdNote" type="text" maxlength="80" placeholder="เช่น ค่าเทอม, ซ่อมรถ"></div>
+      </div>
+      <div class="btns"><button class="btn primary" type="button" id="wdSave">เบิกเงิน</button></div>
+      <div class="msg" id="wdMsg" role="status"></div>
     </div>
     <div class="card">
       <h2 id="saveFormTitle">เพิ่มเงินเก็บ</h2>
@@ -289,6 +307,7 @@ var API = (function () {
     toggleDebtPaid: function (id, month, today) { return call('toggleDebtPaid', id, month, today); },
     saveSaving: function (x) { return call('saveSaving', x); },
     deleteSaving: function (id) { return call('deleteSaving', id); },
+    withdrawSaving: function (id, amount, date, note) { return call('withdrawSaving', id, amount, date, note); },
     saveSettings: function (s) { return call('saveSettings', s); },
     readSlip: function (canvas, today, progress) {
       progress('กำลังอ่านรูป อาจใช้เวลาสักครู่…');
@@ -349,8 +368,30 @@ var API = (function () {
     if (cat && !list.includes(cat)) list.unshift(cat);
     $('category').innerHTML = opts(list, cat);
   }
+  /* สรุปรายรับรายจ่ายแต่ละวัน ไม่รวมหมวดชำระหนี้ */
+  function renderDaily(mon) {
+    const days = {};
+    S.entries.forEach(e => {
+      if (!String(e.date).startsWith(mon) || e.category === 'ชำระหนี้') return;
+      const d = days[e.date] || (days[e.date] = { inc: 0, exp: 0 });
+      if (e.type === 'income') d.inc += +e.amount; else d.exp += +e.amount;
+    });
+    const keys = Object.keys(days).sort().reverse();
+    if (!keys.length) { $('daily').innerHTML = '<div class="empty">ยังไม่มีรายการในเดือนนี้</div>'; return; }
+    let ti = 0, te = 0;
+    const cell = (v, cls) => '<td class="r ' + cls + '">' + (v ? money(v) : '–') + '</td>';
+    const rows = keys.map(k => {
+      const d = days[k], net = d.inc - d.exp; ti += d.inc; te += d.exp;
+      return '<tr><td>' + esc(thaiDate(k)) + '</td>' + cell(d.inc, 'in') + cell(d.exp, 'out') + '<td class="r ' + (net < 0 ? 'out' : 'in') + '">' + money(net) + '</td></tr>';
+    }).join('');
+    const spendDays = keys.filter(k => days[k].exp > 0).length;
+    $('daily').innerHTML = '<table><thead><tr><th>วันที่</th><th class="r">รายรับ</th><th class="r">รายจ่าย</th><th class="r">คงเหลือ</th></tr></thead><tbody>' + rows +
+      '</tbody><tfoot><tr><th>รวม</th><th class="r in">' + money(ti) + '</th><th class="r out">' + money(te) + '</th><th class="r ' + (ti - te < 0 ? 'out' : 'in') + '">' + money(ti - te) + '</th></tr></tfoot></table>' +
+      (spendDays ? '<p class="hint" style="margin-top:10px">ใช้จ่ายเฉลี่ยวันละ <b>' + money(te / spendDays) + '</b> บาท (เฉลี่ยจาก ' + spendDays + ' วันที่มีรายจ่าย)</p>' : '');
+  }
   function renderRecord() {
     const mon = curMonth();
+    renderDaily(mon);
     const rows = S.entries.filter(e => String(e.date).startsWith(mon))
       .sort((a, b) => a.date === b.date ? b.createdAt - a.createdAt : (a.date < b.date ? 1 : -1));
     let inc = 0, exp = 0;
@@ -385,8 +426,9 @@ var API = (function () {
     if (!e) return;
     const linked = S.debts.some(d => Object.values(d.paid || {}).some(p => String(p.entryId) === String(id)));
     if (linked) { say('msg', 'รายการนี้มาจากการกด “จ่ายแล้ว” ในหน้าหนี้สิน ให้ไปกดยกเลิกที่หน้าหนี้สินแทน', true); return; }
-    if (!confirm('ลบรายการ “' + e.category + ' ' + money(e.amount) + ' บาท” ใช่ไหม')) return;
-    act(() => API.deleteEntry(id), 'msg', 'ลบแล้ว');
+    const back = e.category === 'เบิกเงินเก็บ' && e.ref;
+    if (!confirm('ลบรายการ “' + e.category + ' ' + money(e.amount) + ' บาท” ใช่ไหม' + (back ? '\nยอดนี้จะคืนเข้าเงินเก็บให้' : ''))) return;
+    act(() => API.deleteEntry(id), 'msg', back ? 'ลบแล้ว คืนยอดเข้าเงินเก็บแล้ว' : 'ลบแล้ว');
   }
   function fileToCanvas(file) {
     return new Promise((res, rej) => {
@@ -518,7 +560,22 @@ var API = (function () {
   }
 
   /* ---------- เงินเก็บ ---------- */
+  function fillWithdraw() {
+    const cur = $('wdFrom').value;
+    $('wdFrom').innerHTML = S.savings.length
+      ? S.savings.map(x => '<option value="' + esc(x.id) + '"' + (String(x.id) === cur ? ' selected' : '') + '>' + esc(x.name) + ' (' + money(x.balance) + ')</option>').join('')
+      : '<option value="">ยังไม่มีเงินเก็บ</option>';
+    if (!$('wdDate').value) $('wdDate').value = today();
+  }
+  async function withdraw() {
+    const id = $('wdFrom').value, x = S.savings.find(s => String(s.id) === id), amt = Math.round(+$('wdAmount').value * 100) / 100;
+    if (!x) { say('wdMsg', 'กรุณาเพิ่มเงินเก็บก่อน', true); return; }
+    if (!(amt > 0)) { say('wdMsg', 'กรุณาใส่จำนวนเงินที่เบิก', true); return; }
+    if (amt > +x.balance + 0.001) { say('wdMsg', 'ยอดที่เบิกมากกว่าเงินเก็บใน ' + x.name + ' (' + money(x.balance) + ' บาท)', true); return; }
+    if (await act(() => API.withdrawSaving(id, amt, $('wdDate').value || today(), $('wdNote').value), 'wdMsg', 'เบิก ' + money(amt) + ' บาทแล้ว บันทึกเป็นรายรับหมวด “เบิกเงินเก็บ”')) { $('wdAmount').value = ''; $('wdNote').value = ''; }
+  }
   function renderSave() {
+    fillWithdraw();
     const total = S.savings.reduce((s, x) => s + +x.balance, 0);
     const liquid = S.savings.filter(x => LIQUID.includes(x.kind)).reduce((s, x) => s + +x.balance, 0);
     const p = plan();
@@ -564,7 +621,7 @@ var API = (function () {
     let inc = 0, exp = 0;
     S.entries.forEach(e => {
       if (!use.includes(String(e.date).slice(0, 7))) return;
-      if (e.type === 'income') inc += +e.amount; else if (e.category !== 'ชำระหนี้' && e.category !== 'โอนเข้าบัญชีตัวเอง') exp += +e.amount;
+      if (e.type === 'income') { if (e.category !== 'เบิกเงินเก็บ') inc += +e.amount; } else if (e.category !== 'ชำระหนี้' && e.category !== 'โอนเข้าบัญชีตัวเอง') exp += +e.amount;
     });
     const avgInc = inc / use.length, avgExp = exp / use.length;
     const income = +S.settings.monthlyIncome > 0 ? +S.settings.monthlyIncome : avgInc;
@@ -673,6 +730,7 @@ var API = (function () {
   $('svSave').onclick = saveSaving;
   $('svCancel').onclick = () => { saveForm(null); say('svMsg', ''); };
   $('svDelete').onclick = deleteSaving;
+  $('wdSave').onclick = withdraw;
   $('pSave').onclick = saveIncome;
 
   $('date').value = today();

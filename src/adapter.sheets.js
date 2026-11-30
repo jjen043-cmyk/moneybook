@@ -17,6 +17,7 @@ var API = (function () {
     toggleDebtPaid: function (id, month, today) { return call('toggleDebtPaid', id, month, today); },
     saveSaving: function (x) { return call('saveSaving', x); },
     deleteSaving: function (id) { return call('deleteSaving', id); },
+    withdrawSaving: function (id, amount, date, note) { return call('withdrawSaving', id, amount, date, note); },
     saveSettings: function (s) { return call('saveSettings', s); },
     readSlip: function (canvas, today, progress) {
       progress('กำลังอ่านรูป อาจใช้เวลาสักครู่…');
