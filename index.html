@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2563eb">
 <title>บัญชีเงินของฉัน</title>
-<meta name="description" content="จดรายรับรายจ่ายง่าย ๆ อ่านยอดจากสลิปได้ ข้อมูลเก็บในเครื่องของคุณเท่านั้น">
+<meta name="description" content="จดรายรับรายจ่าย หนี้สิน และเงินเก็บ อ่านยอดจากสลิปได้ ข้อมูลเก็บในเครื่องของคุณเท่านั้น">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,25 +16,32 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3f5f9;--card:#fff;--ink:#16202c;--muted:#5f6b7a;--line:#e2e7ee;--in:#15803d;--out:#c2410c;--accent:#2563eb;--accent2:#1d4ed8;--soft:#eef3ff}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--card:#172033;--ink:#e8edf5;--muted:#9aa6b8;--line:#26324a;--in:#4ade80;--out:#fb923c;--soft:#1e2b47}}
+:root{--bg:#f3f5f9;--card:#fff;--ink:#16202c;--muted:#5f6b7a;--line:#e2e7ee;--in:#15803d;--out:#c2410c;--warn:#b45309;--accent:#2563eb;--accent2:#1d4ed8;--soft:#eef3ff;--track:#e8edf5}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1420;--card:#172033;--ink:#e8edf5;--muted:#9aa6b8;--line:#26324a;--in:#4ade80;--out:#fb923c;--warn:#fbbf24;--soft:#1e2b47;--track:#24304a}}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:16px/1.5 "Sarabun","Noto Sans Thai",Tahoma,sans-serif;background:var(--bg);color:var(--ink);overflow-x:clip}
-header{background:linear-gradient(160deg,var(--accent),var(--accent2));color:#fff;padding:calc(16px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
+header{background:linear-gradient(160deg,var(--accent),var(--accent2));color:#fff;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left))}
 .top{max-width:560px;margin:0 auto}
 h1{margin:0;font-size:22px;font-weight:700}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
 .month{display:flex;align-items:center;gap:4px}
 .month button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;width:40px;height:40px;font-size:20px;cursor:pointer}
 .month input{border:0;border-radius:10px;padding:8px 10px;font:inherit;font-size:16px;background:#fff;color:#16202c;width:auto}
-#installBtn{background:#fff;color:var(--accent2);border:0;border-radius:10px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;display:none}
-main{max-width:560px;margin:-48px auto 0;padding:0 12px calc(40px + env(safe-area-inset-bottom))}
+.hbtn{background:#fff;color:var(--accent2);border:0;border-radius:10px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:none}
+.tabs{position:sticky;top:0;z-index:5;background:var(--accent2);padding:0 8px 10px}
+.tabs div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:rgba(255,255,255,.14);border-radius:14px;padding:4px}
+.tabs button{min-height:40px;border:0;border-radius:10px;background:none;color:#fff;font:inherit;font-weight:600;font-size:15px;cursor:pointer}
+.tabs button.on{background:#fff;color:var(--accent2)}
+main{max-width:560px;margin:12px auto 0;padding:0 12px calc(40px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block}
 .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card h2{margin:0 0 6px;font-size:17px}
+.hint{margin:0 0 8px;color:var(--muted);font-size:14px}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
 .sum span{display:block;font-size:13px;color:var(--muted)}
 .sum b{font-size:clamp(15px,4.6vw,20px);white-space:nowrap}
-.in{color:var(--in)}.out{color:var(--out)}
+.in{color:var(--in)}.out{color:var(--out)}.warn{color:var(--warn)}
 .seg{display:flex;gap:8px;margin-bottom:4px}
 .seg button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
 .seg button.on.out{background:var(--out);color:#fff;border-color:var(--out)}
@@ -44,30 +51,52 @@ input,select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(-
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .amount{font-size:26px;font-weight:700}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.btns{display:flex;gap:8px;margin-top:16px}
-.btn{flex:1;min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
+.btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.btn{flex:1 1 120px;min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
 .primary{background:var(--accent);color:#fff}
 .ghost{background:var(--soft);color:var(--accent)}
+.danger{background:none;color:#dc2626;border:1px solid currentColor}
 .btn:disabled{opacity:.55;cursor:default}
-#msg{font-size:14px;margin-top:10px;min-height:1.4em}
+.msg{font-size:14px;margin-top:10px;min-height:1.4em}
 .err{color:#dc2626}
 #preview{display:none;max-width:100%;max-height:200px;margin-top:12px;border-radius:10px}
 .listhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
-.listhead h2{margin:0;font-size:17px}
+.listhead h2{margin:0}
 .listhead small{color:var(--muted)}
 .day{font-size:13px;color:var(--muted);margin:14px 0 2px}
 .item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
 .item .t{flex:1}
 .item .c{font-weight:600}
 .item .n{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .a{font-weight:700;white-space:nowrap}
-.del{border:0;background:none;color:var(--muted);width:40px;height:40px;font-size:16px;cursor:pointer;border-radius:10px}
-.del:hover{background:var(--soft)}
+.item .a{font-weight:700;white-space:nowrap;text-align:right}
+.item .a small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.del,.edit{border:0;background:none;color:var(--muted);width:40px;height:40px;font-size:16px;cursor:pointer;border-radius:10px;flex:none}
+.del:hover,.edit:hover{background:var(--soft)}
+.paid{flex:none;min-height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.paid.yes{background:var(--in);border-color:var(--in);color:#fff}
 .empty{color:var(--muted);text-align:center;padding:18px 0}
-.tools h2{margin:0 0 4px;font-size:17px}
-.tools p{margin:0 0 12px;color:var(--muted);font-size:14px}
-.tools .btns{flex-wrap:wrap;margin-top:0}
-.tools .btn{flex:1 1 140px}
+.bar{height:8px;background:var(--track);border-radius:99px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--soft);border-radius:12px;padding:10px 12px}
+.kpi span{display:block;font-size:13px;color:var(--muted)}
+.kpi b{font-size:clamp(17px,5vw,22px);white-space:nowrap}
+.kpi small{display:block;font-size:12px;color:var(--muted)}
+.split{display:flex;height:22px;border-radius:8px;overflow:hidden;background:var(--track);margin:10px 0 6px}
+.split i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.checks{list-style:none;margin:0;padding:0}
+.checks li{padding:8px 0 8px 28px;position:relative;border-bottom:1px solid var(--line);font-size:15px}
+.checks li:last-child{border-bottom:0}
+.checks li::before{position:absolute;left:0;top:8px;font-weight:700}
+.checks li.ok::before{content:"✓";color:var(--in)}
+.checks li.bad::before{content:"!";color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.r,th.r{text-align:right;white-space:nowrap}
 #iosHint{display:none;background:var(--soft);color:var(--ink);font-size:14px;border-radius:12px;padding:10px 12px;margin-bottom:12px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
 </style>
@@ -82,111 +111,445 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
         <input type="month" id="month" aria-label="เลือกเดือน">
         <button type="button" id="nextM" aria-label="เดือนถัดไป">›</button>
       </div>
-      <button type="button" id="installBtn">ติดตั้งแอป</button>
+      <button type="button" class="hbtn" id="installBtn">ติดตั้งแอป</button>
+      <a class="hbtn" id="sheetLink" href="#" target="_blank" rel="noopener">เปิด Google Sheets</a>
     </div>
   </div>
 </header>
+<nav class="tabs" aria-label="เมนู"><div>
+  <button type="button" data-v="record" class="on">บันทึก</button>
+  <button type="button" data-v="debt">หนี้สิน</button>
+  <button type="button" data-v="save">เงินเก็บ</button>
+  <button type="button" data-v="plan">วางแผน</button>
+</div></nav>
 
 <main>
   <div id="iosHint">ติดตั้งลงหน้าจอโฮม: กดปุ่ม <b>แชร์</b> ด้านล่างของ Safari แล้วเลือก <b>“เพิ่มไปยังหน้าจอโฮม”</b></div>
 
-  <div class="card sum" aria-live="polite">
-    <div><span>รายรับ</span><b class="in" id="sIn">0.00</b></div>
-    <div><span>รายจ่าย</span><b class="out" id="sOut">0.00</b></div>
-    <div><span>คงเหลือ</span><b id="sBal">0.00</b></div>
-  </div>
+  <!-- ===== บันทึกรายรับรายจ่าย ===== -->
+  <section class="view on" id="v-record">
+    <div class="card sum" aria-live="polite">
+      <div><span>รายรับ</span><b class="in" id="sIn">0.00</b></div>
+      <div><span>รายจ่าย</span><b class="out" id="sOut">0.00</b></div>
+      <div><span>คงเหลือ</span><b id="sBal">0.00</b></div>
+    </div>
+    <div class="card">
+      <div class="seg" role="group" aria-label="ประเภท">
+        <button type="button" id="tOut" class="out on">รายจ่าย</button>
+        <button type="button" id="tIn" class="in">รายรับ</button>
+      </div>
+      <label for="amount">จำนวนเงิน (บาท)</label>
+      <input id="amount" class="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
+      <div class="two">
+        <div><label for="category">หมวดหมู่</label><select id="category"></select></div>
+        <div><label for="date">วันที่</label><input id="date" type="date"></div>
+      </div>
+      <label for="note">บันทึกช่วยจำ</label>
+      <input id="note" type="text" maxlength="120" placeholder="เช่น ชื่อร้าน หรือรายละเอียด">
+      <input id="file" type="file" accept="image/*" hidden>
+      <img id="preview" alt="รูปสลิปที่เลือก">
+      <div class="btns">
+        <button class="btn ghost" type="button" id="btnImg">อ่านจากรูปสลิป</button>
+        <button class="btn primary" type="button" id="btnSave">บันทึก</button>
+      </div>
+      <div class="msg" id="msg" role="status"></div>
+    </div>
+    <div class="card">
+      <div class="listhead"><h2>รายการ</h2><small id="count"></small></div>
+      <div id="list"></div>
+    </div>
+    <div class="card">
+      <h2>สำรองและส่งออกข้อมูล</h2>
+      <p class="hint">ข้อมูลทั้งหมด (รายรับรายจ่าย หนี้สิน เงินเก็บ) เก็บไว้ในเครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรกด “สำรองข้อมูล” เก็บไว้เป็นระยะ</p>
+      <div class="btns">
+        <button class="btn ghost" type="button" id="btnCsv">ส่งออกเป็น Excel</button>
+        <button class="btn ghost" type="button" id="btnBackup">สำรองข้อมูล</button>
+        <button class="btn ghost" type="button" id="btnRestore">กู้คืนข้อมูล</button>
+      </div>
+      <input id="restoreFile" type="file" accept=".json,application/json" hidden>
+      <div class="msg" id="toolMsg" role="status"></div>
+    </div>
+  </section>
 
-  <div class="card">
-    <div class="seg" role="group" aria-label="ประเภท">
-      <button type="button" id="tOut" class="out on">รายจ่าย</button>
-      <button type="button" id="tIn" class="in">รายรับ</button>
+  <!-- ===== หนี้สิน ===== -->
+  <section class="view" id="v-debt">
+    <div class="card sum">
+      <div><span>ค่างวดรวมต่อเดือน</span><b class="out" id="dPay">0.00</b></div>
+      <div><span>จ่ายแล้ว</span><b id="dPaid">0/0</b></div>
+      <div><span>หนี้คงเหลือรวม</span><b id="dBal">0.00</b></div>
     </div>
-    <label for="amount">จำนวนเงิน (บาท)</label>
-    <input id="amount" class="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
-    <div class="two">
-      <div><label for="category">หมวดหมู่</label><select id="category"></select></div>
-      <div><label for="date">วันที่</label><input id="date" type="date"></div>
+    <div class="card">
+      <div class="listhead"><h2>หนี้ที่ต้องจ่ายแต่ละเดือน</h2><small id="dMonth"></small></div>
+      <p class="hint">กด “จ่ายแล้ว” เมื่อจ่ายงวดของเดือนที่เลือก ระบบจะบันทึกเป็นรายจ่ายหมวด “ชำระหนี้” และลดยอดหนี้คงเหลือให้อัตโนมัติ</p>
+      <div id="debtList"></div>
     </div>
-    <label for="note">บันทึกช่วยจำ</label>
-    <input id="note" type="text" maxlength="120" placeholder="เช่น ชื่อร้าน หรือรายละเอียด">
-    <input id="file" type="file" accept="image/*" hidden>
-    <img id="preview" alt="รูปสลิปที่เลือก">
-    <div class="btns">
-      <button class="btn ghost" type="button" id="btnImg">อ่านจากรูปสลิป</button>
-      <button class="btn primary" type="button" id="btnSave">บันทึก</button>
+    <div class="card" id="debtFormCard">
+      <h2 id="debtFormTitle">เพิ่มหนี้</h2>
+      <input type="hidden" id="dId">
+      <label for="dName">ชื่อหนี้</label>
+      <input id="dName" type="text" maxlength="60" placeholder="เช่น บัตรเครดิต, ผ่อนรถ, ผ่อนโทรศัพท์">
+      <div class="two">
+        <div><label for="dKind">ประเภท</label><select id="dKind"></select></div>
+        <div><label for="dDue">ครบกำหนดทุกวันที่</label><input id="dDue" type="number" inputmode="numeric" min="1" max="31" placeholder="เช่น 5"></div>
+      </div>
+      <div class="two">
+        <div><label for="dPayment">ค่างวดต่อเดือน (บาท)</label><input id="dPayment" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+        <div><label for="dBalance">ยอดหนี้คงเหลือ (บาท)</label><input id="dBalance" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+      </div>
+      <div class="two">
+        <div><label for="dRate">ดอกเบี้ย (% ต่อปี)</label><input id="dRate" type="number" inputmode="decimal" step="0.01" min="0" placeholder="เว้นว่างได้"></div>
+        <div><label for="dMonths">เหลืออีกกี่งวด</label><input id="dMonths" type="number" inputmode="numeric" min="0" placeholder="เว้นว่างได้"></div>
+      </div>
+      <label for="dNote">หมายเหตุ</label>
+      <input id="dNote" type="text" maxlength="120" placeholder="เช่น ธนาคาร, เลขสัญญา 4 ตัวท้าย">
+      <div class="btns">
+        <button class="btn primary" type="button" id="dSave">เพิ่มหนี้</button>
+        <button class="btn ghost" type="button" id="dCancel" hidden>ยกเลิก</button>
+        <button class="btn danger" type="button" id="dDelete" hidden>ลบหนี้นี้</button>
+      </div>
+      <div class="msg" id="dMsg" role="status"></div>
     </div>
-    <div id="msg" role="status"></div>
-  </div>
+  </section>
 
-  <div class="card">
-    <div class="listhead"><h2>รายการ</h2><small id="count"></small></div>
-    <div id="list"><div class="empty">ยังไม่มีรายการในเดือนนี้</div></div>
-  </div>
-
-  <div class="card tools">
-    <h2>สำรองและส่งออกข้อมูล</h2>
-    <p>ข้อมูลเก็บไว้ในเครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลจะหาย ควรกด “สำรองข้อมูล” เก็บไว้เป็นระยะ</p>
-    <div class="btns">
-      <button class="btn ghost" type="button" id="btnCsv">ส่งออกเป็น Excel</button>
-      <button class="btn ghost" type="button" id="btnBackup">สำรองข้อมูล</button>
-      <button class="btn ghost" type="button" id="btnRestore">กู้คืนข้อมูล</button>
+  <!-- ===== เงินเก็บ ===== -->
+  <section class="view" id="v-save">
+    <div class="card sum">
+      <div><span>เงินเก็บรวม</span><b class="in" id="svTotal">0.00</b></div>
+      <div><span>เงินสำรองที่ถอนได้ทันที</span><b id="svLiquid">0.00</b></div>
+      <div><span>พอใช้จ่ายได้</span><b id="svMonths">–</b></div>
     </div>
-    <input id="restoreFile" type="file" accept=".json,application/json" hidden>
-  </div>
+    <div class="card">
+      <div class="listhead"><h2>เงินเก็บแต่ละแหล่ง</h2><small id="svCount"></small></div>
+      <p class="hint">อัปเดตยอดเงินได้ตลอด กดที่ ✎ เพื่อแก้ยอด</p>
+      <div id="saveList"></div>
+    </div>
+    <div class="card">
+      <h2 id="saveFormTitle">เพิ่มเงินเก็บ</h2>
+      <input type="hidden" id="svId">
+      <label for="svName">ชื่อบัญชี / แหล่งเงิน</label>
+      <input id="svName" type="text" maxlength="60" placeholder="เช่น ออมทรัพย์ธนาคาร, เงินสดสำรอง, กองทุน">
+      <div class="two">
+        <div><label for="svKind">ประเภท</label><select id="svKind"></select></div>
+        <div><label for="svBalance">ยอดปัจจุบัน (บาท)</label><input id="svBalance" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
+      </div>
+      <label for="svGoal">เป้าหมาย (บาท ไม่บังคับ)</label>
+      <input id="svGoal" type="number" inputmode="decimal" step="0.01" min="0" placeholder="เช่น 50000">
+      <label for="svNote">หมายเหตุ</label>
+      <input id="svNote" type="text" maxlength="120" placeholder="เช่น เงินสำรองฉุกเฉิน, เก็บไว้ซื้อรถ">
+      <div class="btns">
+        <button class="btn primary" type="button" id="svSave">เพิ่มเงินเก็บ</button>
+        <button class="btn ghost" type="button" id="svCancel" hidden>ยกเลิก</button>
+        <button class="btn danger" type="button" id="svDelete" hidden>ลบรายการนี้</button>
+      </div>
+      <div class="msg" id="svMsg" role="status"></div>
+    </div>
+  </section>
+
+  <!-- ===== วางแผน ===== -->
+  <section class="view" id="v-plan">
+    <div class="card">
+      <h2>รายได้ต่อเดือน</h2>
+      <p class="hint" id="incHint">ใส่รายได้ประจำต่อเดือน ถ้าเว้นว่าง ระบบจะใช้ค่าเฉลี่ยจากรายรับที่บันทึกไว้</p>
+      <div class="two">
+        <input id="pIncome" type="number" inputmode="decimal" step="0.01" min="0" placeholder="เช่น 18000" aria-label="รายได้ต่อเดือน">
+        <button class="btn primary" type="button" id="pSave" style="min-height:44px">บันทึกรายได้</button>
+      </div>
+      <div class="msg" id="pMsg" role="status"></div>
+    </div>
+    <div class="card">
+      <h2>ภาพรวมต่อเดือน</h2>
+      <div class="kpis" id="kpis"></div>
+      <div class="split" id="split" aria-hidden="true"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card">
+      <h2>ภาพรวมทรัพย์สินและหนี้</h2>
+      <div class="kpis" id="kpis2"></div>
+    </div>
+    <div class="card">
+      <h2>ตรวจสุขภาพการเงิน</h2>
+      <p class="hint">เทียบกับเกณฑ์ทั่วไปที่นิยมใช้ในการวางแผนการเงิน เป็นตัวเลขประมาณเพื่อช่วยตัดสินใจ</p>
+      <ul class="checks" id="checks"></ul>
+    </div>
+    <div class="card">
+      <h2>คาดการณ์วันปลดหนี้</h2>
+      <p class="hint">ถ้าจ่ายตามค่างวดเดิมทุกเดือน (คำนวณจากยอดคงเหลือ ดอกเบี้ย และจำนวนงวดที่กรอกไว้)</p>
+      <div id="payoff"></div>
+    </div>
+  </section>
 </main>
-<footer>ไม่ต้องสมัครสมาชิก · ไม่มีการส่งข้อมูลหรือรูปของคุณออกจากเครื่อง</footer>
+<footer id="foot"></footer>
 
 <script src="parser.js"></script>
 <script>
+/* ===== แอปแจกฟรี: เก็บข้อมูลในเครื่อง (localStorage) ===== */
+/* ===== กฎข้อมูลที่ใช้ร่วมกัน (แอปแจกฟรีและแอป Google Sheets ใช้โค้ดชุดเดียวกัน) ===== */
+var Core = (function () {
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
+  function money2(v) { return Math.round(Math.abs(num(v)) * 100) / 100; }
+  function str(v, n) { return String(v == null ? '' : v).trim().slice(0, n); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s)); }
+  function find(list, id) { for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i]; return null; }
+  function upsert(list, obj) {
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(obj.id)) { list[i] = obj; return obj; }
+    list.push(obj); return obj;
+  }
+
+  function cleanEntry(e) {
+    var amount = money2(e.amount);
+    if (!(amount > 0)) throw new Error('จำนวนเงินต้องมากกว่า 0');
+    if (!isDate(e.date)) throw new Error('วันที่ไม่ถูกต้อง');
+    return {
+      id: str(e.id, 40) || uid(), type: e.type === 'income' ? 'income' : 'expense', amount: amount,
+      category: str(e.category, 60) || 'อื่น ๆ', date: String(e.date), note: str(e.note, 120),
+      createdAt: num(e.createdAt) || Date.now()
+    };
+  }
+
+  function cleanDebt(d, existing) {
+    var name = str(d.name, 60);
+    if (!name) throw new Error('กรุณาใส่ชื่อหนี้');
+    var payment = money2(d.payment);
+    if (!(payment > 0)) throw new Error('ค่างวดต่อเดือนต้องมากกว่า 0');
+    var due = Math.round(num(d.dueDay));
+    return {
+      id: str(d.id, 40) || uid(), name: name, kind: str(d.kind, 40) || 'อื่น ๆ', payment: payment,
+      dueDay: due >= 1 && due <= 31 ? due : 0, balance: money2(d.balance),
+      rate: Math.min(100, Math.round(Math.abs(num(d.rate)) * 100) / 100),
+      monthsLeft: Math.max(0, Math.round(num(d.monthsLeft))), note: str(d.note, 120),
+      paid: existing ? (existing.paid || {}) : {}, createdAt: existing ? existing.createdAt : Date.now()
+    };
+  }
+
+  function cleanSaving(s) {
+    var name = str(s.name, 60);
+    if (!name) throw new Error('กรุณาใส่ชื่อบัญชีหรือแหล่งเงินเก็บ');
+    return {
+      id: str(s.id, 40) || uid(), name: name, kind: str(s.kind, 40) || 'อื่น ๆ', balance: money2(s.balance),
+      goal: money2(s.goal), note: str(s.note, 120), updatedAt: Date.now()
+    };
+  }
+
+  /* กด "จ่ายแล้ว" = บันทึกรายจ่ายหมวดชำระหนี้ + ลดยอดหนี้คงเหลือ (หักดอกเบี้ยรายเดือนก่อน)
+     กดอีกครั้ง = ยกเลิก คืนค่าทุกอย่างกลับเหมือนเดิม */
+  function togglePaid(S, id, month, today) {
+    var d = find(S.debts, id);
+    if (!d) throw new Error('ไม่พบรายการหนี้นี้');
+    if (!/^\d{4}-\d{2}$/.test(String(month))) throw new Error('เดือนไม่ถูกต้อง');
+    d.paid = d.paid || {};
+    var p = d.paid[month];
+    if (p) {
+      S.entries = S.entries.filter(function (e) { return String(e.id) !== String(p.entryId); });
+      d.balance = Math.round((num(d.balance) + num(p.principal)) * 100) / 100;
+      if (p.dec) d.monthsLeft = num(d.monthsLeft) + 1;
+      delete d.paid[month];
+      return;
+    }
+    var date = isDate(today) && String(today).slice(0, 7) === month ? String(today) : month + '-' + pad2(Math.min(d.dueDay || 1, 28));
+    var entry = cleanEntry({ type: 'expense', amount: d.payment, category: 'ชำระหนี้', date: date, note: 'ผ่อน ' + d.name });
+    S.entries.push(entry);
+    var interest = num(d.balance) * num(d.rate) / 1200;
+    var principal = Math.round(Math.min(num(d.balance), Math.max(0, num(d.payment) - interest)) * 100) / 100;
+    d.balance = Math.round((num(d.balance) - principal) * 100) / 100;
+    var dec = num(d.monthsLeft) > 0;
+    if (dec) d.monthsLeft = num(d.monthsLeft) - 1;
+    d.paid[month] = { entryId: entry.id, principal: principal, dec: dec };
+  }
+
+  return {
+    uid: uid, num: num, find: find, upsert: upsert, cleanEntry: cleanEntry, cleanDebt: cleanDebt,
+    cleanSaving: cleanSaving, togglePaid: togglePaid
+  };
+})();
+
+var API = (function () {
+  var KEY = 'moneybook.v2', OLD = 'moneybook.entries.v1';
+  var TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  var S = null;
+  function fresh() { return { entries: [], debts: [], savings: [], settings: { monthlyIncome: 0 } }; }
+  function read() {
+    var v = null;
+    try { v = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { v = null; }
+    if (!v) {
+      v = fresh();
+      try { var old = JSON.parse(localStorage.getItem(OLD) || '[]'); if (Array.isArray(old)) v.entries = old; } catch (e) {}
+    }
+    v.entries = v.entries || []; v.debts = v.debts || []; v.savings = v.savings || [];
+    v.settings = v.settings || { monthlyIncome: 0 };
+    S = v;
+  }
+  function write() { localStorage.setItem(KEY, JSON.stringify(S)); }
+  function copy() { return JSON.parse(JSON.stringify(S)); }
+  function run(fn) {
+    return new Promise(function (res, rej) {
+      try { if (!S) read(); fn(); write(); res(copy()); }
+      catch (e) { read(); rej(e && e.name === 'QuotaExceededError' ? new Error('พื้นที่เก็บข้อมูลในเบราว์เซอร์เต็ม') : e); }
+    });
+  }
+  function without(list, id) { return list.filter(function (x) { return String(x.id) !== String(id); }); }
+
+  var tess = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve();
+    if (!tess) tess = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = TESS_URL; s.onload = res;
+      s.onerror = function () { tess = null; rej(new Error('โหลดตัวอ่านรูปไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต')); };
+      document.head.appendChild(s);
+    });
+    return tess;
+  }
+
+  return {
+    footer: 'ไม่ต้องสมัครสมาชิก · ข้อมูลและรูปของคุณไม่ถูกส่งออกจากเครื่อง',
+    load: function () { return run(function () {}); },
+    addEntry: function (e) { return run(function () { S.entries.push(Core.cleanEntry(e)); }); },
+    deleteEntry: function (id) { return run(function () { S.entries = without(S.entries, id); }); },
+    saveDebt: function (d) { return run(function () { Core.upsert(S.debts, Core.cleanDebt(d, d.id ? Core.find(S.debts, d.id) : null)); }); },
+    deleteDebt: function (id) { return run(function () { S.debts = without(S.debts, id); }); },
+    toggleDebtPaid: function (id, month, today) { return run(function () { Core.togglePaid(S, id, month, today); }); },
+    saveSaving: function (x) { return run(function () { Core.upsert(S.savings, Core.cleanSaving(x)); }); },
+    deleteSaving: function (id) { return run(function () { S.savings = without(S.savings, id); }); },
+    saveSettings: function (s) { return run(function () { S.settings.monthlyIncome = Math.max(0, Core.num(s.monthlyIncome)); }); },
+    readSlip: function (canvas, today, progress) {
+      progress('กำลังโหลดตัวอ่านรูป (ครั้งแรกอาจใช้เวลาสักครู่)…');
+      return loadTesseract().then(function () {
+        return Tesseract.createWorker(['tha', 'eng'], 1, {
+          logger: function (m) { if (m.status === 'recognizing text') progress('กำลังอ่านรูป ' + Math.round(m.progress * 100) + '%'); }
+        });
+      }).then(function (worker) {
+        return worker.recognize(canvas).then(function (r) { worker.terminate(); return parseReceipt(r.data.text, today); });
+      });
+    },
+    exportData: function () { if (!S) read(); return copy(); },
+    restore: function (data) {
+      return run(function () {
+        var added = 0;
+        function merge(key, clean) {
+          (Array.isArray(data[key]) ? data[key] : []).forEach(function (x) {
+            if (!x || !x.id || Core.find(S[key], x.id)) return;
+            try { var c = clean(x); c.id = String(x.id); if (x.paid) c.paid = x.paid; if (x.createdAt) c.createdAt = x.createdAt; S[key].push(c); added++; } catch (e) {}
+          });
+        }
+        if (Array.isArray(data)) data = { entries: data };
+        merge('entries', Core.cleanEntry);
+        merge('debts', function (x) { return Core.cleanDebt(x, null); });
+        merge('savings', Core.cleanSaving);
+        if (data.settings && !(S.settings.monthlyIncome > 0)) S.settings.monthlyIncome = Math.max(0, Core.num(data.settings.monthlyIncome));
+        API.lastRestored = added;
+      });
+    }
+  };
+})();
+
+/* ปุ่มติดตั้ง / ออฟไลน์ / เครื่องมือสำรองข้อมูล */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var evt = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evt = e; $('installBtn').style.display = 'block'; });
+  $('installBtn').onclick = function () { if (!evt) return; evt.prompt(); evt.userChoice.then(function () { evt = null; $('installBtn').style.display = 'none'; }); };
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone) $('iosHint').style.display = 'block';
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+
+  function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function download(name, text, mime) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  }
+  function say(t, err) { window.MB.setMsg('toolMsg', t, err); }
+  $('btnCsv').onclick = function () {
+    var S = API.exportData();
+    if (!S.entries.length && !S.debts.length && !S.savings.length) return say('ยังไม่มีข้อมูลให้ส่งออก', true);
+    var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    var lines = ['รายรับรายจ่าย', 'วันที่,ประเภท,หมวดหมู่,จำนวนเงิน,บันทึก'];
+    S.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) {
+      lines.push([e.date, e.type === 'income' ? 'รายรับ' : 'รายจ่าย', e.category, Number(e.amount).toFixed(2), e.note].map(q).join(','));
+    });
+    lines.push('', 'หนี้สิน', 'ชื่อ,ประเภท,ค่างวดต่อเดือน,ครบกำหนดวันที่,ยอดคงเหลือ,ดอกเบี้ย(%ต่อปี),เหลือ(งวด),หมายเหตุ');
+    S.debts.forEach(function (d) { lines.push([d.name, d.kind, d.payment, d.dueDay || '', d.balance, d.rate || '', d.monthsLeft || '', d.note].map(q).join(',')); });
+    lines.push('', 'เงินเก็บ', 'ชื่อ,ประเภท,ยอดปัจจุบัน,เป้าหมาย,หมายเหตุ');
+    S.savings.forEach(function (x) { lines.push([x.name, x.kind, x.balance, x.goal || '', x.note].map(q).join(',')); });
+    download('บัญชีเงิน-' + today() + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+    say('ส่งออกไฟล์แล้ว เปิดด้วย Excel หรือ Google Sheets ได้');
+  };
+  $('btnBackup').onclick = function () {
+    download('สำรอง-บัญชีเงิน-' + today() + '.json', JSON.stringify({ app: 'moneybook', version: 2, data: API.exportData() }), 'application/json');
+    say('สำรองข้อมูลแล้ว เก็บไฟล์นี้ไว้ในที่ปลอดภัย เช่น Google Drive');
+  };
+  $('btnRestore').onclick = function () { $('restoreFile').value = ''; $('restoreFile').click(); };
+  $('restoreFile').onchange = function () {
+    var f = this.files[0]; if (!f) return;
+    f.text().then(function (t) {
+      var j = JSON.parse(t);
+      return API.restore(j.data || j);
+    }).then(function (s) {
+      window.MB.reload(s); say('กู้คืนแล้ว เพิ่ม ' + API.lastRestored + ' รายการ');
+    }).catch(function (e) { say('กู้คืนไม่สำเร็จ: ' + (e && e.message ? e.message : e), true); });
+  };
+})();
+
+</script>
+<script>
 {
-  const KEY = 'moneybook.entries.v1';
   const CATS = {
-    expense: ['อาหารและเครื่องดื่ม', 'เดินทาง', 'ช้อปปิ้ง', 'ค่าน้ำค่าไฟ', 'โทรศัพท์/อินเทอร์เน็ต', 'ที่พัก/ค่าเช่า', 'สุขภาพ', 'บันเทิง', 'อื่น ๆ'],
+    expense: ['อาหารและเครื่องดื่ม', 'เดินทาง', 'ช้อปปิ้ง', 'ค่าน้ำค่าไฟ', 'โทรศัพท์/อินเทอร์เน็ต', 'ที่พัก/ค่าเช่า', 'สุขภาพ', 'บันเทิง', 'ชำระหนี้', 'อื่น ๆ'],
     income: ['เงินเดือน', 'โบนัส', 'รายได้เสริม', 'อื่น ๆ']
   };
+  const DEBT_KINDS = ['บัตรเครดิต', 'สินเชื่อบุคคล', 'ผ่อนรถ', 'ผ่อนบ้าน/คอนโด', 'ผ่อนสินค้า', 'กู้ยืมคนรู้จัก', 'อื่น ๆ'];
+  const SAVE_KINDS = ['เงินฝากออมทรัพย์', 'เงินฝากประจำ', 'เงินสด', 'กองทุน', 'หุ้น', 'ทองคำ', 'อื่น ๆ'];
+  const LIQUID = ['เงินฝากออมทรัพย์', 'เงินฝากประจำ', 'เงินสด'];
   const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-  const TESS_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
   const $ = id => document.getElementById(id);
-  const state = { type: 'expense', entries: [] };
+  let S = { entries: [], debts: [], savings: [], settings: { monthlyIncome: 0 } };
+  let type = 'expense';
 
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const money = n => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money0 = n => Number(n || 0).toLocaleString('th-TH', { maximumFractionDigits: 0 });
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const thaiDate = s => { const p = String(s).split('-'); return p.length < 3 ? s : Number(p[2]) + ' ' + (TH_M[Number(p[1]) - 1] || p[1]) + ' ' + (Number(p[0]) + 543); };
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const say = (t, isErr) => { $('msg').textContent = t || ''; $('msg').className = isErr ? 'err' : ''; };
-  const busy = b => { $('btnSave').disabled = b; $('btnImg').disabled = b; };
+  const thaiMonth = m => { const p = String(m).split('-'); return (TH_M[Number(p[1]) - 1] || '') + ' ' + (Number(p[0]) + 543); };
+  const addMonths = (m, n) => { const [y, mo] = m.split('-').map(Number); const t = new Date(y, mo - 1 + n, 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); };
+  const say = (id, t, isErr) => { $(id).textContent = t || ''; $(id).className = 'msg' + (isErr ? ' err' : ''); };
+  const errText = e => (e && e.message ? e.message : String(e)).replace(/^Error:\s*/, '');
+  const curMonth = () => $('month').value || today().slice(0, 7);
+  const opts = (list, val) => list.map(c => '<option' + (c === val ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
 
-  function load() {
-    try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); state.entries = Array.isArray(v) ? v : []; }
-    catch (e) { state.entries = []; say('เปิดข้อมูลที่บันทึกไว้ไม่ได้ในเบราว์เซอร์นี้', true); }
+  let busyCount = 0;
+  function busy(b) {
+    busyCount += b ? 1 : -1;
+    document.querySelectorAll('.btn,.paid').forEach(x => { x.disabled = busyCount > 0; });
   }
-  function store() {
-    try { localStorage.setItem(KEY, JSON.stringify(state.entries)); return true; }
-    catch (e) { say('บันทึกไม่สำเร็จ: เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูล', true); return false; }
+  async function act(fn, msgId, okText) {
+    busy(true);
+    try { S = await fn(); renderAll(); if (okText) say(msgId, okText); return true; }
+    catch (e) { say(msgId, errText(e), true); return false; }
+    finally { busy(false); }
   }
 
+  /* ---------- บันทึกรายรับรายจ่าย ---------- */
   function setType(t, cat) {
-    state.type = t;
+    type = t;
     $('tOut').classList.toggle('on', t === 'expense');
     $('tIn').classList.toggle('on', t === 'income');
     const list = CATS[t].slice();
     if (cat && !list.includes(cat)) list.unshift(cat);
-    $('category').innerHTML = list.map(c => '<option>' + esc(c) + '</option>').join('');
-    if (cat) $('category').value = cat;
+    $('category').innerHTML = opts(list, cat);
   }
-
-  function render() {
-    const mon = $('month').value;
-    const rows = state.entries.filter(e => !mon || String(e.date).startsWith(mon))
+  function renderRecord() {
+    const mon = curMonth();
+    const rows = S.entries.filter(e => String(e.date).startsWith(mon))
       .sort((a, b) => a.date === b.date ? b.createdAt - a.createdAt : (a.date < b.date ? 1 : -1));
     let inc = 0, exp = 0;
-    rows.forEach(e => { if (e.type === 'income') inc += Number(e.amount); else exp += Number(e.amount); });
-    const bal = inc - exp;
-    $('sIn').textContent = money(inc);
-    $('sOut').textContent = money(exp);
-    $('sBal').textContent = money(bal);
-    $('sBal').className = bal < 0 ? 'out' : 'in';
+    rows.forEach(e => { if (e.type === 'income') inc += +e.amount; else exp += +e.amount; });
+    $('sIn').textContent = money(inc); $('sOut').textContent = money(exp);
+    $('sBal').textContent = money(inc - exp); $('sBal').className = inc - exp < 0 ? 'out' : 'in';
     $('count').textContent = rows.length ? rows.length + ' รายการ' : '';
     if (!rows.length) { $('list').innerHTML = '<div class="empty">ยังไม่มีรายการในเดือนนี้</div>'; return; }
     let html = '', last = '';
@@ -200,37 +563,23 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
     });
     $('list').innerHTML = html;
   }
-
-  function save() {
-    const amt = Math.round(Math.abs(parseFloat($('amount').value)) * 100) / 100;
-    if (!(amt > 0)) { say('กรุณาใส่จำนวนเงินให้มากกว่า 0', true); $('amount').focus(); return; }
+  async function saveEntry() {
+    const amt = parseFloat($('amount').value);
+    if (!(amt > 0)) { say('msg', 'กรุณาใส่จำนวนเงินให้มากกว่า 0', true); $('amount').focus(); return; }
     const date = /^\d{4}-\d{2}-\d{2}$/.test($('date').value) ? $('date').value : today();
-    state.entries.push({ id: uid(), type: state.type, amount: amt, category: $('category').value || 'อื่น ๆ', date, note: $('note').value.trim().slice(0, 120), createdAt: Date.now() });
-    if (!store()) { state.entries.pop(); return; }
-    $('month').value = date.slice(0, 7);
-    render();
-    say('บันทึกแล้ว');
-    $('amount').value = ''; $('note').value = ''; $('preview').style.display = 'none';
+    const ok = await act(() => API.addEntry({ type, amount: amt, category: $('category').value, date, note: $('note').value }), 'msg', 'บันทึกแล้ว');
+    if (ok) {
+      $('month').value = date.slice(0, 7); renderAll();
+      $('amount').value = ''; $('note').value = ''; $('preview').style.display = 'none';
+    }
   }
-
   function removeEntry(id) {
-    const e = state.entries.find(x => x.id === id);
-    if (!e || !confirm('ลบรายการ “' + e.category + ' ' + money(e.amount) + ' บาท” ใช่ไหม')) return;
-    state.entries = state.entries.filter(x => x.id !== id);
-    store(); render(); say('ลบแล้ว');
-  }
-
-  /* ---------- อ่านสลิปในเครื่องด้วย Tesseract.js ---------- */
-  let tessPromise = null;
-  function loadTesseract() {
-    if (window.Tesseract) return Promise.resolve();
-    if (!tessPromise) tessPromise = new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = TESS_URL; s.onload = res;
-      s.onerror = () => { tessPromise = null; rej(new Error('โหลดตัวอ่านรูปไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต')); };
-      document.head.appendChild(s);
-    });
-    return tessPromise;
+    const e = S.entries.find(x => String(x.id) === String(id));
+    if (!e) return;
+    const linked = S.debts.some(d => Object.values(d.paid || {}).some(p => String(p.entryId) === String(id)));
+    if (linked) { say('msg', 'รายการนี้มาจากการกด “จ่ายแล้ว” ในหน้าหนี้สิน ให้ไปกดยกเลิกที่หน้าหนี้สินแทน', true); return; }
+    if (!confirm('ลบรายการ “' + e.category + ' ' + money(e.amount) + ' บาท” ใช่ไหม')) return;
+    act(() => API.deleteEntry(id), 'msg', 'ลบแล้ว');
   }
   function fileToCanvas(file) {
     return new Promise((res, rej) => {
@@ -240,6 +589,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
         const cv = document.createElement('canvas');
         cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
         const g = cv.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
         g.filter = 'grayscale(1) contrast(1.2)';
         g.drawImage(img, 0, 0, cv.width, cv.height);
         URL.revokeObjectURL(url); res(cv);
@@ -250,104 +600,248 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 24px}
   }
   async function readSlip(file) {
     if (!file) return;
-    busy(true); say('กำลังเตรียมรูป…');
+    busy(true); say('msg', 'กำลังเตรียมรูป…');
     try {
       const cv = await fileToCanvas(file);
       $('preview').src = cv.toDataURL('image/jpeg', 0.7); $('preview').style.display = 'block';
-      say('กำลังโหลดตัวอ่านรูป (ครั้งแรกอาจใช้เวลาสักครู่)…');
-      await loadTesseract();
-      const worker = await Tesseract.createWorker(['tha', 'eng'], 1, {
-        logger: m => { if (m.status === 'recognizing text') say('กำลังอ่านรูป ' + Math.round(m.progress * 100) + '%'); }
-      });
-      const { data } = await worker.recognize(cv);
-      await worker.terminate();
-      const g = parseReceipt(data.text, today());
-      setType(g.type, g.category);
+      const g = await API.readSlip(cv, today(), t => say('msg', t));
+      setType(g.type === 'income' ? 'income' : 'expense', g.category);
       if (g.amount) $('amount').value = g.amount;
       if (g.date) $('date').value = g.date;
       if (g.note) $('note').value = g.note;
-      if (g.amount) say('อ่านรูปแล้ว กรุณาตรวจสอบข้อมูลก่อนกดบันทึก');
-      else say('อ่านรูปแล้วแต่ไม่พบยอดเงิน กรุณากรอกจำนวนเงินเอง', true);
-    } catch (e) {
-      say('อ่านรูปไม่สำเร็จ: ' + (e && e.message ? e.message : e), true);
-    } finally { busy(false); }
+      if (g.amount) say('msg', 'อ่านรูปแล้ว กรุณาตรวจสอบข้อมูลก่อนกดบันทึก');
+      else say('msg', 'อ่านรูปแล้วแต่ไม่พบยอดเงิน กรุณากรอกจำนวนเงินเอง', true);
+    } catch (e) { say('msg', 'อ่านรูปไม่สำเร็จ: ' + errText(e), true); }
+    finally { busy(false); }
   }
 
-  /* ---------- ส่งออก / สำรอง / กู้คืน ---------- */
-  function download(name, text, mime) {
-    const blob = new Blob([text], { type: mime });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  /* ---------- หนี้สิน ---------- */
+  function renderDebt() {
+    const mon = curMonth();
+    $('dMonth').textContent = thaiMonth(mon);
+    const debts = S.debts.slice().sort((a, b) => (a.dueDay || 99) - (b.dueDay || 99));
+    let pay = 0, paidN = 0, bal = 0;
+    debts.forEach(d => { bal += +d.balance; if (+d.balance > 0 || (d.paid || {})[mon]) { pay += +d.payment; if ((d.paid || {})[mon]) paidN++; } });
+    const active = debts.filter(d => +d.balance > 0 || (d.paid || {})[mon]).length;
+    $('dPay').textContent = money(pay); $('dPaid').textContent = paidN + '/' + active; $('dBal').textContent = money(bal);
+    if (!debts.length) { $('debtList').innerHTML = '<div class="empty">ยังไม่มีข้อมูลหนี้ เพิ่มได้ที่ฟอร์มด้านล่าง</div>'; return; }
+    $('debtList').innerHTML = debts.map(d => {
+      const isPaid = !!(d.paid || {})[mon];
+      const done = +d.balance <= 0 && !isPaid;
+      const sub = [d.kind, d.dueDay ? 'ครบกำหนดวันที่ ' + d.dueDay : '', d.rate ? 'ดอกเบี้ย ' + d.rate + '%' : '', d.monthsLeft ? 'เหลือ ' + d.monthsLeft + ' งวด' : ''].filter(Boolean).join(' · ');
+      return '<div class="item"><div class="t"><div class="c">' + esc(d.name) + '</div><div class="n">' + esc(sub) + '</div></div>' +
+        '<div class="a out">' + money(d.payment) + '<small>คงเหลือ ' + money(d.balance) + '</small></div>' +
+        (done ? '<span class="paid yes">ปลดหนี้แล้ว</span>' :
+          '<button class="paid' + (isPaid ? ' yes' : '') + '" type="button" data-pay="' + esc(d.id) + '">' + (isPaid ? '✓ จ่ายแล้ว' : 'จ่ายแล้ว?') + '</button>') +
+        '<button class="edit" type="button" data-edit="' + esc(d.id) + '" aria-label="แก้ไข">✎</button></div>';
+    }).join('');
   }
-  function exportCsv() {
-    if (!state.entries.length) { say('ยังไม่มีข้อมูลให้ส่งออก', true); return; }
-    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-    const rows = state.entries.slice().sort((a, b) => a.date < b.date ? -1 : 1)
-      .map(e => [e.date, e.type === 'income' ? 'รายรับ' : 'รายจ่าย', e.category, e.amount.toFixed(2), e.note || ''].map(q).join(','));
-    download('บัญชีเงิน-' + today() + '.csv', '﻿' + ['วันที่,ประเภท,หมวดหมู่,จำนวนเงิน,บันทึก'].concat(rows).join('\r\n'), 'text/csv;charset=utf-8');
-    say('ส่งออกไฟล์แล้ว เปิดด้วย Excel หรือ Google Sheets ได้');
+  function debtForm(d) {
+    $('dId').value = d ? d.id : '';
+    $('dName').value = d ? d.name : '';
+    $('dKind').innerHTML = opts(DEBT_KINDS, d ? d.kind : DEBT_KINDS[0]);
+    $('dDue').value = d && d.dueDay ? d.dueDay : '';
+    $('dPayment').value = d ? d.payment : '';
+    $('dBalance').value = d ? d.balance : '';
+    $('dRate').value = d && d.rate ? d.rate : '';
+    $('dMonths').value = d && d.monthsLeft ? d.monthsLeft : '';
+    $('dNote').value = d ? d.note : '';
+    $('debtFormTitle').textContent = d ? 'แก้ไขหนี้: ' + d.name : 'เพิ่มหนี้';
+    $('dSave').textContent = d ? 'บันทึกการแก้ไข' : 'เพิ่มหนี้';
+    $('dCancel').hidden = $('dDelete').hidden = !d;
   }
-  function backup() {
-    download('สำรอง-บัญชีเงิน-' + today() + '.json', JSON.stringify({ app: 'moneybook', version: 1, entries: state.entries }), 'application/json');
-    say('สำรองข้อมูลแล้ว เก็บไฟล์นี้ไว้ในที่ปลอดภัย เช่น Google Drive');
+  async function saveDebt() {
+    const d = { id: $('dId').value, name: $('dName').value, kind: $('dKind').value, dueDay: $('dDue').value, payment: $('dPayment').value, balance: $('dBalance').value, rate: $('dRate').value, monthsLeft: $('dMonths').value, note: $('dNote').value };
+    const editing = !!d.id;
+    if (await act(() => API.saveDebt(d), 'dMsg', editing ? 'แก้ไขแล้ว' : 'เพิ่มหนี้แล้ว')) debtForm(null);
   }
-  function restore(file) {
-    if (!file) return;
-    file.text().then(txt => {
-      const data = JSON.parse(txt);
-      const list = Array.isArray(data) ? data : data.entries;
-      if (!Array.isArray(list)) throw new Error('ไฟล์ไม่ถูกต้อง');
-      const ids = new Set(state.entries.map(e => e.id));
-      let added = 0;
-      list.forEach(e => {
-        const amt = Number(e && e.amount);
-        if (!e || !e.id || ids.has(e.id) || !(amt > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return;
-        state.entries.push({ id: String(e.id), type: e.type === 'income' ? 'income' : 'expense', amount: amt, category: String(e.category || 'อื่น ๆ'), date: e.date, note: String(e.note || ''), createdAt: Number(e.createdAt) || Date.now() });
-        ids.add(e.id); added++;
-      });
-      store(); render();
-      say('กู้คืนแล้ว เพิ่ม ' + added + ' รายการ');
-    }).catch(e => say('กู้คืนไม่สำเร็จ: ' + e.message, true));
+  function deleteDebt() {
+    const d = S.debts.find(x => String(x.id) === $('dId').value);
+    if (!d || !confirm('ลบหนี้ “' + d.name + '” ใช่ไหม\n(รายจ่ายชำระหนี้ที่บันทึกไปแล้วจะยังอยู่)')) return;
+    act(() => API.deleteDebt(d.id), 'dMsg', 'ลบแล้ว').then(ok => ok && debtForm(null));
+  }
+  function togglePaid(id) {
+    const d = S.debts.find(x => String(x.id) === String(id));
+    if (!d) return;
+    const mon = curMonth(), isPaid = !!(d.paid || {})[mon];
+    if (isPaid && !confirm('ยกเลิกการจ่ายงวด ' + thaiMonth(mon) + ' ของ “' + d.name + '” ใช่ไหม\nรายจ่ายที่บันทึกไว้จะถูกลบ และยอดหนี้จะกลับเป็นเหมือนเดิม')) return;
+    act(() => API.toggleDebtPaid(id, mon, today()), 'dMsg', isPaid ? 'ยกเลิกแล้ว' : 'บันทึกการจ่ายแล้ว และเพิ่มในรายจ่ายเดือนนี้ให้แล้ว');
   }
 
-  /* ---------- ติดตั้งเป็นแอป ---------- */
-  let installEvt = null;
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').style.display = 'block'; });
-  $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').style.display = 'none'; };
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone) $('iosHint').style.display = 'block';
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-
-  /* ---------- เริ่มต้น ---------- */
-  function shiftMonth(d) {
-    const [y, m] = ($('month').value || today().slice(0, 7)).split('-').map(Number);
-    const t = new Date(y, m - 1 + d, 1);
-    $('month').value = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0');
-    render();
+  /* ---------- เงินเก็บ ---------- */
+  function renderSave() {
+    const total = S.savings.reduce((s, x) => s + +x.balance, 0);
+    const liquid = S.savings.filter(x => LIQUID.includes(x.kind)).reduce((s, x) => s + +x.balance, 0);
+    const p = plan();
+    $('svTotal').textContent = money(total); $('svLiquid').textContent = money(liquid);
+    $('svMonths').textContent = p.spend > 0 ? p.emergency.toFixed(1) + ' เดือน' : '–';
+    $('svCount').textContent = S.savings.length ? S.savings.length + ' แหล่ง' : '';
+    if (!S.savings.length) { $('saveList').innerHTML = '<div class="empty">ยังไม่มีข้อมูลเงินเก็บ เพิ่มได้ที่ฟอร์มด้านล่าง</div>'; return; }
+    $('saveList').innerHTML = S.savings.slice().sort((a, b) => b.balance - a.balance).map(x => {
+      const pct = x.goal > 0 ? Math.min(100, x.balance / x.goal * 100) : 0;
+      const sub = [x.kind, x.note].filter(Boolean).join(' · ');
+      return '<div class="item"><div class="t"><div class="c">' + esc(x.name) + '</div><div class="n">' + esc(sub) + '</div>' +
+        (x.goal > 0 ? '<div class="bar" title="ความคืบหน้าเป้าหมาย"><i style="width:' + pct.toFixed(1) + '%"></i></div><div class="n">' + pct.toFixed(0) + '% ของเป้า ' + money0(x.goal) + ' บาท</div>' : '') +
+        '</div><div class="a in">' + money(x.balance) + '</div>' +
+        '<button class="edit" type="button" data-sedit="' + esc(x.id) + '" aria-label="แก้ไข">✎</button></div>';
+    }).join('');
   }
+  function saveForm(x) {
+    $('svId').value = x ? x.id : '';
+    $('svName').value = x ? x.name : '';
+    $('svKind').innerHTML = opts(SAVE_KINDS, x ? x.kind : SAVE_KINDS[0]);
+    $('svBalance').value = x ? x.balance : '';
+    $('svGoal').value = x && x.goal ? x.goal : '';
+    $('svNote').value = x ? x.note : '';
+    $('saveFormTitle').textContent = x ? 'แก้ไข: ' + x.name : 'เพิ่มเงินเก็บ';
+    $('svSave').textContent = x ? 'บันทึกการแก้ไข' : 'เพิ่มเงินเก็บ';
+    $('svCancel').hidden = $('svDelete').hidden = !x;
+  }
+  async function saveSaving() {
+    const x = { id: $('svId').value, name: $('svName').value, kind: $('svKind').value, balance: $('svBalance').value, goal: $('svGoal').value, note: $('svNote').value };
+    if (await act(() => API.saveSaving(x), 'svMsg', x.id ? 'อัปเดตยอดแล้ว' : 'เพิ่มแล้ว')) saveForm(null);
+  }
+  function deleteSaving() {
+    const x = S.savings.find(s => String(s.id) === $('svId').value);
+    if (!x || !confirm('ลบ “' + x.name + '” ใช่ไหม')) return;
+    act(() => API.deleteSaving(x.id), 'svMsg', 'ลบแล้ว').then(ok => ok && saveForm(null));
+  }
+
+  /* ---------- วางแผน ---------- */
+  function plan() {
+    const cur = today().slice(0, 7);
+    const months = [...new Set(S.entries.map(e => String(e.date).slice(0, 7)))].filter(m => m < cur).sort().slice(-3);
+    const use = months.length ? months : [cur];
+    let inc = 0, exp = 0;
+    S.entries.forEach(e => {
+      if (!use.includes(String(e.date).slice(0, 7))) return;
+      if (e.type === 'income') inc += +e.amount; else if (e.category !== 'ชำระหนี้') exp += +e.amount;
+    });
+    const avgInc = inc / use.length, avgExp = exp / use.length;
+    const income = +S.settings.monthlyIncome > 0 ? +S.settings.monthlyIncome : avgInc;
+    const debtPay = S.debts.filter(d => +d.balance > 0).reduce((s, d) => s + +d.payment, 0);
+    const debtBal = S.debts.reduce((s, d) => s + +d.balance, 0);
+    const saved = S.savings.reduce((s, x) => s + +x.balance, 0);
+    const liquid = S.savings.filter(x => LIQUID.includes(x.kind)).reduce((s, x) => s + +x.balance, 0);
+    const spend = avgExp + debtPay;
+    return {
+      use, income, fromSetting: +S.settings.monthlyIncome > 0, avgExp, debtPay, debtBal, saved, liquid, spend,
+      left: income - avgExp - debtPay, dsr: income > 0 ? debtPay / income * 100 : null,
+      emergency: spend > 0 ? liquid / spend : 0, net: saved - debtBal
+    };
+  }
+  function payoff(d) {
+    const B = +d.balance, P = +d.payment, r = (+d.rate || 0) / 1200;
+    if (B <= 0) return { months: 0 };
+    if (+d.monthsLeft > 0) return { months: +d.monthsLeft, given: true };
+    if (P <= 0) return { never: true };
+    if (r === 0) return { months: Math.ceil(B / P) };
+    if (P <= B * r) return { never: true };
+    return { months: Math.ceil(-Math.log(1 - r * B / P) / Math.log(1 + r)) };
+  }
+  function renderPlan() {
+    const p = plan();
+    if (document.activeElement !== $('pIncome')) $('pIncome').value = S.settings.monthlyIncome > 0 ? S.settings.monthlyIncome : '';
+    $('incHint').textContent = p.fromSetting
+      ? 'ใช้ตัวเลขที่คุณกรอกไว้ ถ้าลบให้ว่างแล้วกดบันทึก ระบบจะกลับไปใช้ค่าเฉลี่ยจากรายรับที่บันทึก'
+      : 'ยังไม่ได้กรอก ระบบใช้ค่าเฉลี่ยรายรับจาก ' + p.use.map(thaiMonth).join(', ') + ' แทน ใส่รายได้ประจำเพื่อให้แม่นขึ้น';
+    const kpi = (label, val, cls, small) => '<div class="kpi"><span>' + label + '</span><b class="' + (cls || '') + '">' + val + '</b>' + (small ? '<small>' + small + '</small>' : '') + '</div>';
+    $('kpis').innerHTML =
+      kpi('รายได้', money0(p.income), 'in', p.fromSetting ? 'ตามที่กรอก' : 'ค่าเฉลี่ย') +
+      kpi('รายจ่ายทั่วไป', money0(p.avgExp), 'out', 'ค่าเฉลี่ย ไม่รวมชำระหนี้') +
+      kpi('ค่างวดหนี้', money0(p.debtPay), 'out', S.debts.filter(d => +d.balance > 0).length + ' รายการ') +
+      kpi('เหลือเก็บได้', money0(p.left), p.left < 0 ? 'out' : 'in', p.income > 0 ? (p.left / p.income * 100).toFixed(0) + '% ของรายได้' : '');
+    const base = Math.max(p.income, p.avgExp + p.debtPay, 1);
+    const w = v => Math.max(0, v) / base * 100;
+    $('split').innerHTML = '<i style="width:' + w(p.avgExp) + '%;background:#f59e0b"></i><i style="width:' + w(p.debtPay) + '%;background:var(--out)"></i><i style="width:' + w(p.left) + '%;background:var(--in)"></i>';
+    $('legend').innerHTML = '<span><b style="background:#f59e0b"></b>รายจ่ายทั่วไป</span><span><b style="background:var(--out)"></b>ค่างวดหนี้</span><span><b style="background:var(--in)"></b>เหลือเก็บ</span>';
+    $('kpis2').innerHTML =
+      kpi('เงินเก็บรวม', money0(p.saved), 'in') +
+      kpi('หนี้คงเหลือรวม', money0(p.debtBal), 'out') +
+      kpi('ความมั่งคั่งสุทธิ', money0(p.net), p.net < 0 ? 'out' : 'in', 'เงินเก็บ − หนี้') +
+      kpi('เงินสำรองพอใช้', p.spend > 0 ? p.emergency.toFixed(1) + ' เดือน' : '–', p.emergency >= 3 ? 'in' : 'warn', 'เฉพาะเงินฝากและเงินสด');
+    const checks = [];
+    if (p.income <= 0) checks.push(['bad', 'ยังไม่มีข้อมูลรายได้ กรอกรายได้ต่อเดือนด้านบน หรือบันทึกรายรับในหน้า “บันทึก”']);
+    else {
+      checks.push(p.left >= 0 ? ['ok', 'รายได้พอกับรายจ่ายและค่างวด เหลือเก็บเดือนละประมาณ ' + money0(p.left) + ' บาท'] : ['bad', 'รายจ่ายรวมค่างวดมากกว่ารายได้ เดือนละประมาณ ' + money0(-p.left) + ' บาท']);
+      if (S.debts.length) checks.push(p.dsr <= 40 ? ['ok', 'ค่างวดหนี้ ' + p.dsr.toFixed(0) + '% ของรายได้ ไม่เกิน 40% ตามเกณฑ์ทั่วไป'] : ['bad', 'ค่างวดหนี้ ' + p.dsr.toFixed(0) + '% ของรายได้ เกิน 40% ตามเกณฑ์ทั่วไป ควรระวังการก่อหนี้เพิ่ม']);
+      const rate = p.left / p.income * 100;
+      checks.push(rate >= 10 ? ['ok', 'เก็บเงินได้ ' + rate.toFixed(0) + '% ของรายได้ ถึงเกณฑ์ทั่วไปที่ 10% ขึ้นไป'] : ['bad', 'เก็บเงินได้ ' + Math.max(0, rate).toFixed(0) + '% ของรายได้ ต่ำกว่าเกณฑ์ทั่วไปที่ 10%']);
+    }
+    if (p.spend > 0) checks.push(p.emergency >= 6 ? ['ok', 'มีเงินสำรองฉุกเฉิน ' + p.emergency.toFixed(1) + ' เดือน ถึงเกณฑ์ 6 เดือนแล้ว'] : p.emergency >= 3 ? ['ok', 'มีเงินสำรองฉุกเฉิน ' + p.emergency.toFixed(1) + ' เดือน อยู่ในเกณฑ์ 3–6 เดือน'] : ['bad', 'เงินสำรองฉุกเฉินมี ' + p.emergency.toFixed(1) + ' เดือน ต่ำกว่าเกณฑ์ 3–6 เดือน (ต้องมีประมาณ ' + money0(p.spend * 3) + '–' + money0(p.spend * 6) + ' บาท)']);
+    const hi = S.debts.filter(d => +d.balance > 0 && +d.rate >= 15);
+    if (hi.length) checks.push(['bad', 'หนี้ดอกเบี้ยสูง (15% ขึ้นไป): ' + hi.map(d => d.name + ' ' + d.rate + '%').join(', ') + ' ถ้ามีเงินเหลือ การโปะหนี้กลุ่มนี้ก่อนจะช่วยลดดอกเบี้ยได้มากที่สุด']);
+    $('checks').innerHTML = checks.map(c => '<li class="' + c[0] + '">' + esc(c[1]) + '</li>').join('');
+    const active = S.debts.filter(d => +d.balance > 0);
+    if (!active.length) { $('payoff').innerHTML = '<div class="empty">' + (S.debts.length ? 'ปลดหนี้ครบทุกรายการแล้ว' : 'ยังไม่มีข้อมูลหนี้') + '</div>'; return; }
+    const start = (d) => (d.paid || {})[today().slice(0, 7)] ? 1 : 0;
+    let last = null, unknown = false;
+    const rows = active.map(d => {
+      const r = payoff(d);
+      let when = 'ค่างวดไม่พอจ่ายดอกเบี้ย';
+      if (!r.never) {
+        const end = addMonths(today().slice(0, 7), r.months - 1 + start(d));
+        when = thaiMonth(end) + ' (' + r.months + ' งวด)';
+        if (!last || end > last) last = end;
+      } else unknown = true;
+      return '<tr><td>' + esc(d.name) + '</td><td class="r">' + money0(d.balance) + '</td><td class="r">' + esc(when) + '</td></tr>';
+    }).join('');
+    $('payoff').innerHTML = '<table><thead><tr><th>หนี้</th><th class="r">คงเหลือ</th><th class="r">คาดว่าหมดเมื่อ</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (last ? '<p class="hint" style="margin-top:10px">ถ้าจ่ายตามงวดทุกเดือน คาดว่าจะปลดหนี้ครบประมาณ <b>' + thaiMonth(last) + '</b>' + (unknown ? ' (ไม่รวมรายการที่คำนวณไม่ได้)' : '') + '</p>' : '');
+  }
+  async function saveIncome() {
+    const v = $('pIncome').value.trim();
+    const n = v === '' ? 0 : parseFloat(v);
+    if (!(n >= 0)) { say('pMsg', 'กรุณาใส่ตัวเลข', true); return; }
+    act(() => API.saveSettings({ monthlyIncome: n }), 'pMsg', n ? 'บันทึกรายได้แล้ว' : 'กลับไปใช้ค่าเฉลี่ยจากรายรับที่บันทึก');
+  }
+
+  /* ---------- รวม ---------- */
+  function renderAll() { renderRecord(); renderDebt(); renderSave(); renderPlan(); }
+  function show(v) {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+    try { sessionStorage.setItem('moneybook.view', v); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  function shiftMonth(d) { $('month').value = addMonths(curMonth(), d); renderAll(); }
+
+  document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); };
   $('tOut').onclick = () => setType('expense');
   $('tIn').onclick = () => setType('income');
-  $('btnSave').onclick = save;
-  $('amount').addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+  $('btnSave').onclick = saveEntry;
+  $('amount').addEventListener('keydown', e => { if (e.key === 'Enter') saveEntry(); });
   $('btnImg').onclick = () => { $('file').value = ''; $('file').click(); };
   $('file').onchange = function () { readSlip(this.files[0]); };
-  $('month').onchange = render;
+  $('month').onchange = renderAll;
   $('prevM').onclick = () => shiftMonth(-1);
   $('nextM').onclick = () => shiftMonth(1);
   $('list').onclick = ev => { const b = ev.target.closest('.del'); if (b) removeEntry(b.dataset.id); };
-  $('btnCsv').onclick = exportCsv;
-  $('btnBackup').onclick = backup;
-  $('btnRestore').onclick = () => { $('restoreFile').value = ''; $('restoreFile').click(); };
-  $('restoreFile').onchange = function () { restore(this.files[0]); };
+  $('debtList').onclick = ev => {
+    const p = ev.target.closest('[data-pay]'); if (p) return togglePaid(p.dataset.pay);
+    const e = ev.target.closest('[data-edit]'); if (e) { debtForm(S.debts.find(d => String(d.id) === e.dataset.edit)); $('debtFormCard').scrollIntoView({ behavior: 'smooth' }); say('dMsg', ''); }
+  };
+  $('dSave').onclick = saveDebt;
+  $('dCancel').onclick = () => { debtForm(null); say('dMsg', ''); };
+  $('dDelete').onclick = deleteDebt;
+  $('saveList').onclick = ev => { const e = ev.target.closest('[data-sedit]'); if (e) { saveForm(S.savings.find(x => String(x.id) === e.dataset.sedit)); $('svName').scrollIntoView({ behavior: 'smooth', block: 'center' }); say('svMsg', ''); } };
+  $('svSave').onclick = saveSaving;
+  $('svCancel').onclick = () => { saveForm(null); say('svMsg', ''); };
+  $('svDelete').onclick = deleteSaving;
+  $('pSave').onclick = saveIncome;
 
-  load();
   $('date').value = today();
   $('month').value = today().slice(0, 7);
-  setType('expense');
-  render();
+  setType('expense'); debtForm(null); saveForm(null);
+  $('foot').textContent = API.footer || '';
+  try { const v = sessionStorage.getItem('moneybook.view'); if (v && $('v-' + v)) show(v); } catch (e) {}
+  renderAll();
+  $('list').innerHTML = '<div class="empty">กำลังโหลด…</div>';
+  busy(true);
+  API.load().then(s => { S = s; renderAll(); if (API.onLoaded) API.onLoaded(S); })
+    .catch(e => { $('list').innerHTML = '<div class="empty err">โหลดข้อมูลไม่สำเร็จ: ' + esc(errText(e)) + '</div>'; })
+    .finally(() => busy(false));
+  window.MB = { get state() { return S; }, renderAll, setMsg: say, reload: s => { S = s; renderAll(); } };
 }
 </script>
 </body>
