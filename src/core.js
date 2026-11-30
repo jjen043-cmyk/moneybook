@@ -23,6 +23,13 @@ var Core = (function () {
     };
   }
 
+  /* ค่างวดแต่ละงวด (กรณีแต่ละงวดไม่เท่ากัน) เก็บเป็นข้อความ เว้นวรรคคั่น */
+  function schedOf(d) {
+    return String(d.schedule == null ? '' : d.schedule).replace(/(\d),(?=\d{3}(?!\d))/g, '$1').split(/[\s,;|]+/)
+      .filter(function (x) { return x !== ''; }).map(function (x) { return money2(x); })
+      .filter(function (x) { return x > 0; }).slice(0, 120);
+  }
+  function monthOf(v) { var m = String(v == null ? '' : v).match(/^(\d{4})-(\d{2})/); return m ? m[1] + '-' + m[2] : ''; }
   function cleanDebt(d, existing) {
     var name = str(d.name, 60);
     if (!name) throw new Error('กรุณาใส่ชื่อหนี้');
@@ -33,7 +40,7 @@ var Core = (function () {
       id: str(d.id, 40) || uid(), name: name, kind: str(d.kind, 40) || 'อื่น ๆ', payment: payment,
       dueDay: due >= 1 && due <= 31 ? due : 0, balance: money2(d.balance),
       rate: Math.min(100, Math.round(Math.abs(num(d.rate)) * 100) / 100),
-      monthsLeft: Math.max(0, Math.round(num(d.monthsLeft))), term: Math.max(0, Math.round(num(d.term))), note: str(d.note, 120),
+      monthsLeft: Math.max(0, Math.round(num(d.monthsLeft))), term: Math.max(0, Math.round(num(d.term))), schedule: schedOf(d).join(' '), startMonth: monthOf(d.startMonth), note: str(d.note, 120),
       paid: existing ? (existing.paid || {}) : {}, createdAt: existing ? existing.createdAt : Date.now()
     };
   }
@@ -63,10 +70,13 @@ var Core = (function () {
       return;
     }
     var date = isDate(today) && String(today).slice(0, 7) === month ? String(today) : month + '-' + pad2(Math.min(d.dueDay || 1, 28));
-    var entry = cleanEntry({ type: 'expense', amount: d.payment, category: 'ชำระหนี้', date: date, note: 'ผ่อน ' + d.name });
+    var sch = schedOf(d), term = Math.round(num(d.term)), k = term - Math.round(num(d.monthsLeft)), sm = monthOf(d.startMonth);
+    if (sm) k = (Number(month.slice(0, 4)) - Number(sm.slice(0, 4))) * 12 + Number(month.slice(5, 7)) - Number(sm.slice(5, 7));
+    var amt = (sch.length && term > 0 && k >= 0 && k < sch.length) ? sch[k] : d.payment;
+    var entry = cleanEntry({ type: 'expense', amount: amt, category: 'ชำระหนี้', date: date, note: 'ผ่อน ' + d.name });
     S.entries.push(entry);
     var interest = num(d.balance) * num(d.rate) / 1200;
-    var principal = Math.round(Math.min(num(d.balance), Math.max(0, num(d.payment) - interest)) * 100) / 100;
+    var principal = Math.round(Math.min(num(d.balance), Math.max(0, num(amt) - interest)) * 100) / 100;
     d.balance = Math.round((num(d.balance) - principal) * 100) / 100;
     var dec = num(d.monthsLeft) > 0;
     if (dec) d.monthsLeft = num(d.monthsLeft) - 1;
